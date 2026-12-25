@@ -181,14 +181,15 @@
   /** Before the toes let go, the heels come up while the tips still hold the snow. */
   const tiptoe = (height, free) => ({ grip: clamp(height / 13, 0, 1) * (1 - free) });
 
-  /** Swaps the folded wing for ones that can open. The resting wing is already there underneath while the open one closes over it. */
-  function openWings(wings, amount) {
+  /** Shows either the resting wing or the ones that can open, never both. Settled is 1 once they lie exactly like the resting one. */
+  function showWings(wings, settled, farWings) {
     const { wing, wingShadow } = prepare();
-    const folded = 1 - smooth(amount * 2 - 1);
-    art.openPerched(wings, smooth(amount * 2));
-    wing.style.opacity = folded;
-    wingShadow.style.opacity = folded;
+    art.openPerched(wings, settled, farWings);
+    wing.style.display = settled < 1 ? 'none' : '';
+    wingShadow.style.opacity = settled;
   }
+
+  const openWings = (wings, amount) => showWings(wings, 1 - smooth(amount));
 
   /** Each joint starts later than the one before it, so the wing folds from the shoulder to the tip. */
   function foldingWings(since) {
@@ -197,25 +198,20 @@
     return { flap, fore, hand, flex, spread: clamp(spread, 0.1, 1), twist, fold: clamp(fold, 0, 1) };
   }
 
-  /** The resting wing comes in under the feathers as they reach their places, so its round outline grows with the fold. */
   function foldWings(since, beaten) {
-    const { wing, wingShadow } = prepare();
-    const there = smooth((since - 0.56) / 0.22);
     // The last beat dies away while the wings already start to come down.
     const beating = (wings) => {
       for (const [i, joint] of ['flap', 'fore', 'hand'].entries()) wings[joint] += beaten[joint] - FOLDING[0][i + 1];
       return wings;
     };
-    art.openPerched(beating(foldingWings(since)), 1 - smooth((since - 0.7) / 0.34), beating(foldingWings(since - FAR_LAG)));
-    wing.style.opacity = there;
-    wingShadow.style.opacity = there;
+    showWings(beating(foldingWings(since)), smooth((since - 0.4) / 0.46), beating(foldingWings(since - FAR_LAG)));
   }
 
   /** A half-open wing that flutters, for when the robin is only lifted. */
   function flutter(open, rate) {
     const [arm, elbow, tip] = [0, 0.08, 0.17].map((lag) => wave(act.time * rate - lag));
     const at = (angle) => mix(-60, angle, open);
-    openWings({ flap: at(24 + 24 * arm), fore: at(18 + 28 * elbow), hand: at(8 + 34 * tip), spread: 0.8, twist: 0, fold: 1 - open }, clamp(open / 0.16, 0, 1));
+    openWings({ flap: at(24 + 24 * arm), fore: at(18 + 28 * elbow), hand: at(8 + 34 * tip), spread: 0.8, twist: 0, fold: 1 - open }, clamp(open / 0.4, 0, 1));
   }
 
   function posePerched(extra = {}, still = 0) {
@@ -301,7 +297,6 @@
 
   function finish() {
     openWings({}, 0);
-    prepare().wing.style.opacity = '';
     rest();
     act = null;
     robin.owner = null;
@@ -449,7 +444,7 @@
       showPerched(t < HANDOVER ? 1 - smooth((t - TAKE_OFF - FADE) / FADE) : smooth((t - HANDOVER) / FADE));
     }
     if (t >= HANDOVER) land(t, dt, beat);
-    if (t < TAKE_OFF + 2 * FADE) openWings(beat.wings, clamp((t - 0.1) / 0.26, 0, 1));
+    if (t < TAKE_OFF + 2 * FADE) openWings(beat.wings, clamp((t - 0.01) / 0.36, 0, 1));
     else if (act && t >= TOUCHDOWN) foldWings(t - TOUCHDOWN, beat.wings);
     else if (act && t >= HANDOVER) openWings(beat.wings, 1);
   }
