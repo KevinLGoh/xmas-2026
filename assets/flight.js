@@ -587,6 +587,7 @@
   function tidyUp(t, dt) {
     const since = t - TOUCHDOWN;
     cue(COMEBACK + 0.4, 'hello', () => say('faint'));
+    cue(COMEBACK + 1, 'music', () => window.carol?.resume());
     if (act.air.y < 600) cue(0, 'clear', () => art.inFront(false));
     cue(TOUCHDOWN, 'thud', () => sounds.play('land'));
     if (since > 0.9) art.ruffle(1 - smooth((since - 1) / 0.75));
@@ -594,7 +595,6 @@
     if (t < ESCAPE) return;
     const escaped = sleigh.escape(t - ESCAPE);
     if (escaped > 0 && escaped < 0.8) ring(0.45 * (1 - escaped), dt * 11);
-    if (escaped > 0.5) cue(ESCAPE, 'music', () => window.carol?.resume());
   }
 
   function takeOff(t, dt) {
