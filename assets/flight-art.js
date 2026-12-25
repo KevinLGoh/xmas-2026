@@ -16,6 +16,7 @@
   const HIPS = [636, 834];
   const HEAD_SIZE = 1.18; // Makes the round heads of the rear and front views as big as the perched one.
   const HAT_FOLD = [556, 262];
+  const HAT_BASE = [645, 340];
   const GIRTH = 0.92; // How wide the body is compared with its length. The robin is nearly as round as a ball.
   const LOOK = 0.62; // How much of the body's tilt the head follows.
   const WING_SIZE = 1.62;
@@ -154,14 +155,33 @@
 
   function bendSide(side, shape, scale) {
     const was = side.shape;
-    const change = Math.abs(shape.pitch - was.pitch) * 4 + Math.abs(shape.nod - was.nod) * 4;
+    const change = Math.abs(shape.pitch - was.pitch) * 4 + Math.abs(shape.nod - was.nod) * 4 + Math.abs(shape.askew - was.askew) * 4;
     if (change * scale < 0.8) return;
     side.shape = shape;
     const { whole, body, headTransform } = posture(shape);
     for (const path of side.paths) writePath(path, whole);
     for (const { element, base, at } of side.lights) element.setAttribute('transform', `${nearby(whole, at)} ${base}`);
     side.shade.setAttribute('gradientTransform', nearby(body, [668, 640]));
-    for (const element of side.rigid) element.setAttribute('transform', headTransform);
+    for (const element of side.rigid) element.setAttribute('transform', headTransform + (element === side.hat.group && shape.askew ? ` rotate(${shape.askew} ${HAT_BASE})` : ''));
+  }
+
+  /** Loose feathers that stick out from behind the outline, as a direction from the middle of the body, a slant away from it, a length and a colour. */
+  const TUFTS = [
+    [-141, -58, 26, '#6F513B'], [-146, -40, 34, '#7A5A42'], [-150, -62, 24, '#6F513B'], [-163, -52, 30, '#7A5A42'], [-167, -36, 25, '#6F513B'],
+    [-27, 62, 22, '#A83430'], [-14, 44, 31, '#B03A34'], [-10, 66, 24, '#A83430'], [7, 60, 28, '#B03A34'], [12, 40, 20, '#A83430'], [27, 56, 30, '#A83430'], [31, 38, 22, '#B03A34'],
+    [52, 62, 24, '#EFE7D8'], [57, 46, 18, '#E4D9C6'],
+  ];
+
+  function makeTufts() {
+    const outline = $('#robin path');
+    const middle = [640, 600];
+    const points = Array.from({ length: 240 }, (_, i) => outline.getPointAtLength(outline.getTotalLength() * i / 240));
+    const angleOf = ({ x, y }) => Math.atan2(y - middle[1], x - middle[0]) * 180 / Math.PI;
+    return TUFTS.map(([angle, slant, long, colour]) => {
+      const off = (point) => Math.abs((angleOf(point) - angle + 540) % 360 - 180);
+      const { x, y } = points.reduce((best, point) => (off(point) < off(best) ? point : best));
+      return { at: [x, y], base: `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${angle + 90 + slant})`, markup: `<path d="M-5 9C-7 ${-long * 0.4} -4 ${-long * 0.8} 3 ${-long}C4 ${-long * 0.6} 6 ${-long * 0.2} 5 9Z" fill="${colour}" transform="scale(${Math.sign(slant)} 1)"/>` };
+    });
   }
 
   const ROUND = 'M0 -166C64 -166 108 -150 118 -112C126 -66 152 -26 152 34C152 118 88 166 0 166C-88 166 -152 118 -152 34C-152 -26 -126 -66 -118 -112C-108 -150 -64 -166 0 -166Z';
@@ -565,9 +585,10 @@
    * Draws the robin at one moment. Yaw is 0 facing right, 90 facing away, 180 facing left and 270 facing the viewer.
    * Pitch is the slope of the back. Lean tips the whole drawing about the hips, as the perched one does.
    * Flap, fore and hand raise the wing in degrees at the shoulder, elbow and wrist. Flex sweeps the hand back from the wrist, twist tips the front edge up, and spread opens it from 0 to 1.
+   * Askew tips the hat, and behind puts the robin behind the distant trees.
    * Curled lowers the curled-up feet out of the belly feathers. Stride swings the legs, backwards when it is positive. Haze runs from 0 to 1 with distance, and dusk darkens it further.
    */
-  function draw({ x, y, scale, yaw, pitch, lean = 0, nod = 0, roll = 0, flap, fore = flap, hand, spread, twist = 0, flex = 0, fan = 0, legs = 0, curled = 0, stride = 0, swing = 0, haze = 0, dusk = 0 }) {
+  function draw({ x, y, scale, yaw, pitch, lean = 0, nod = 0, roll = 0, flap, fore = flap, hand, spread, twist = 0, flex = 0, fan = 0, legs = 0, curled = 0, stride = 0, swing = 0, haze = 0, dusk = 0, askew = 0, behind: hidden = false }) {
     const { parts, root, overlay } = stage;
     haze *= mix(0.93, 1, dusk);
     const seen = view(yaw, pitch, roll, dusk);
@@ -624,7 +645,7 @@
     parts.side.group.style.opacity = beside;
     parts.side.group.style.display = beside ? '' : 'none';
     if (beside) {
-      bendSide(parts.side, { pitch, nod }, scale);
+      bendSide(parts.side, { pitch, nod, askew }, scale);
       swingHat(parts.side.hat, swing);
       // As the robin turns away, its back rolls over the breast and belly.
       const turned = smooth((sy - 0.12) / 0.62);
@@ -683,9 +704,11 @@
       for (const element of stage.shadows) element.style.display = fine ? '' : 'none';
     }
     const near = scale > FAR_HOME;
-    if (near !== (root.parentNode === overlay)) {
+    const home = near ? 'near' : hidden ? '#trees' : '.breath';
+    if (home !== stage.home || near !== (root.parentNode === overlay)) {
+      stage.home = home;
       if (near) overlay.append(root);
-      else $('.breath').before(root);
+      else $(home).before(root);
     }
     drawVeils(haze, dusk);
   }
@@ -720,6 +743,26 @@
         }
       }
     },
+    /** Makes the feathers stick out, from 1 down to 0 when they lie flat again. */
+    ruffle(amount) {
+      if (!stage.tufts) {
+        if (!amount) return;
+        const { side } = stage.parts;
+        const inFlight = add(side.inner, '', side.inner.firstChild);
+        const perched = add($('.breath > g'), '', $('.tail-place').nextSibling);
+        stage.tufts = { groups: [inFlight, perched], perched: [] };
+        for (const { at, base, markup } of makeTufts()) {
+          const element = add(inFlight, markup);
+          side.lights.push({ element, base, at });
+          stage.tufts.perched.push({ element: add(perched, markup), base });
+        }
+        side.shape = {};
+      }
+      for (const { style } of stage.tufts.groups) style.display = amount ? '' : 'none';
+      for (const { element, base } of stage.tufts.perched) element.setAttribute('transform', `${base} scale(${amount.toFixed(3)})`);
+    },
+    /** Flies in front of the snowy hill instead of behind it. */
+    inFront(yes) { $(yes ? '.paper' : '.snow-mid').before(stage.overlay); },
     fade(opacity) { stage.root.style.opacity = opacity; },
     hide() {
       stage.root.style.display = 'none';

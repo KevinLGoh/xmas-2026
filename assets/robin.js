@@ -146,7 +146,7 @@
     return song;
   }
 
-  function play(song) {
+  function play(song, loudness = 0.09) {
     const Audio = window.AudioContext || window.webkitAudioContext;
     if (!Audio) return;
     audio ||= new Audio();
@@ -161,8 +161,8 @@
       tone.frequency.exponentialRampToValueAtTime(peak, start + (end - start) * 0.4);
       tone.frequency.exponentialRampToValueAtTime(to, end);
       volume.gain.setValueAtTime(0, start);
-      volume.gain.linearRampToValueAtTime(0.09, start + 0.012);
-      volume.gain.setValueAtTime(0.09, end - 0.03);
+      volume.gain.linearRampToValueAtTime(loudness, start + 0.012);
+      volume.gain.setValueAtTime(loudness, end - 0.03);
       volume.gain.linearRampToValueAtTime(0, end);
       tone.connect(volume).connect(audio.destination);
       tone.start(start);
@@ -175,12 +175,13 @@
     wake();
   }
 
-  function chirp() {
+  /** The event can bring its own song, for when the robin has something particular to say. */
+  function chirp({ detail } = {}) {
     if (notes.length) return;
     const now = performance.now();
-    const song = composeChirp();
+    const song = detail?.song ?? composeChirp();
     notes = song.map(({ at, length }) => ({ start: now + at, end: now + at + length }));
-    if (!mute.checked) play(song);
+    if (!mute.checked) play(song, detail?.loudness);
     wake();
   }
 
