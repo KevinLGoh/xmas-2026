@@ -3,7 +3,7 @@
   'use strict';
 
   const LIFT_PX = 16; // An upward pull this long lifts the robin. Anything shorter is a click.
-  const FLY_PX = 120;
+  const FLY_PX = 100;
   const GRIP = 45; // How far the robin is pulled before its toes slip off the branch, in units of the drawing.
   const MAX_SIDEWAYS = 230;
   const MAX_HEIGHT = 330;
@@ -16,6 +16,27 @@
   const MOON = [600, 488];
   const UPRIGHT = 42; // How steeply the perched robin holds its back.
   const HOME = 11.3;
+
+  // Shaking the robin hard before letting it fly makes it run into Santa on the way.
+  const SHAKE_PX = 40;
+  // A wrist makes shorter strokes than a finger and tends to sink while it shakes, so a mouse gets easier limits.
+  const MOUSE_SHAKE_PX = 28;
+  const MOUSE_SHAKEN_FLY_PX = 40;
+  const SHAKES = 3;
+  const SHAKE_MS = 7000;
+  const MEET = 4.4;
+  const SLEIGH_SECONDS = 2.2;
+  const FALL_SECONDS = 2.6;
+  const PAUSE_SECONDS = 2.3;
+  const COMEBACK = 6; // Where the flight picks up again after the pause.
+  const CROOKED = -15;
+
+  /** What the robin says when it sees the sleigh, when it comes back, and once it is safe. */
+  const SONGS = {
+    surprised: { song: [{ at: 0, length: 130, from: 3100, peak: 5900, to: 5400 }] },
+    faint: { song: [{ at: 0, length: 110, from: 3300, peak: 3900, to: 3000 }, { at: 170, length: 90, from: 3400, peak: 3800, to: 3100 }], loudness: 0.03 },
+    relieved: { song: [{ at: 0, length: 130, from: 3700, peak: 4800, to: 3600 }, { at: 190, length: 300, from: 4300, peak: 4500, to: 2500 }], loudness: 0.07 },
+  };
 
   /** Seconds since touchdown, the angles of the shoulder, elbow and wrist, how far the wrist bends, how open and twisted the wing is, and how far it has folded. */
   const FOLDING = [
@@ -72,12 +93,15 @@
   const robin = window.robinRig;
   const { pose, rest, prepare, kickSnow, groundAt, FOOT_X, clamp, smooth } = robin;
   const art = window.robinFlight;
+  const sleigh = window.robinSleigh;
+  const sounds = window.crashSounds;
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const button = document.querySelector('.robin');
   const mix = (a, b, t) => a + (b - a) * t;
   const wave = (cycles) => Math.sin(2 * Math.PI * cycles);
   const pulse = (t, from, to, edge) => smooth((t - from) / edge) * smooth((to - t) / edge);
   const send = (name) => button.dispatchEvent(new Event(name));
+  const say = (song) => button.dispatchEvent(new CustomEvent('chirp', { detail: SONGS[song] }));
 
   /** Moves towards a target like a weight on a spring, so it can overshoot and settle. */
   function spring(state, target, stiffness, damping, dt) {
@@ -296,6 +320,10 @@
   const settled = () => [act.hat, act.tail, act.head].every(({ at, speed }) => Math.abs(at) < 0.12 && Math.abs(speed) < 1);
 
   function finish() {
+    if (act.back) {
+      art.ruffle(0);
+      window.carol?.resume();
+    }
     openWings({}, 0);
     rest();
     act = null;
@@ -319,11 +347,11 @@
   function beatWings(t, dt) {
     const distant = smooth((0.5 - Math.exp(follow(act.route, t, 3, Math.log))) / 0.34);
     // Far away the robin beats its wings in short bursts and glides in between.
-    const cruise = pulse(t, 3.4, 6.2, 0.3);
+    const cruise = act.back ? 0 : pulse(t, 3.4, 6.2, 0.3);
     const beating = (1 - cruise * smooth(0.5 + 2.2 * wave(t * 0.92 - 0.02))) * (1 - smooth((t - TOUCHDOWN + 0.28) / 0.5));
     const braking = smooth((t - 8.2) / 0.6);
     // In the turn back the beats are smaller, so the raised outer wing and the lowered inner one can be told apart.
-    const banking = pulse(t, 5.8, 7.4, 0.4);
+    const banking = act.back ? 0 : pulse(t, 5.8, 7.4, 0.4);
     // The wings are raised again when the feet reach out for the branch.
     if (t >= 8) act.hurry ??= (Math.round(act.beat + 7) - act.beat) / (TOUCHDOWN - t);
     if (t > TAKE_OFF) act.beat += dt * (act.hurry ?? mix(3.4, mix(4.6, 3.4, distant), smooth((t - TAKE_OFF) / 0.4)));
@@ -402,6 +430,7 @@
       stride: 30 * pulse(t, TAKE_OFF + 1.5 * FADE, 1.25, 0.16),
       // The hat streams out behind the robin at speed, and falls back as it slows down.
       swing: (act.swing + 24 * (1 - 0.8 * braking)) * away * smooth((HANDOVER - t) / 0.4),
+      askew: act.back ? CROOKED : 0,
       haze: smooth((0.88 - scale) / 0.74),
       dusk: smooth((390 - Math.hypot(at(1) - MOON[0], at(2) - MOON[1])) / 130) * pulse(t, 2.6, 6.3, 0.9),
     };
@@ -432,6 +461,15 @@
       posePerched({ steps: [ahead, ahead], lifts: [drawnUp, drawnUp], folds: [turned, turned], curls: [curl, curl] });
       art.curlLegs(prepare().legLayers);
     }
+    if (act.shaken && !act.back && t > MEET - SLEIGH_SECONDS) {
+      sleigh.approach(Math.max(0, MEET - t), [1, 2].map((column) => follow(act.route, MEET, column)));
+      cue(MEET - SLEIGH_SECONDS, 'bells', () => sounds.play('approach', SLEIGH_SECONDS));
+      cue(MEET - 0.3, 'surprise', () => say('surprised'));
+      if (t >= MEET) {
+        change('crash');
+        return;
+      }
+    }
     const beat = beatWings(t, dt);
     if (t < TAKE_OFF + 2 * FADE) takeOff(t, dt);
     if (t >= TAKE_OFF && t < HANDOVER + 2 * FADE) {
@@ -443,10 +481,81 @@
       art.fade(smooth((t - TAKE_OFF) / FADE) * smooth((HANDOVER + 2 * FADE - t) / FADE));
       showPerched(t < HANDOVER ? 1 - smooth((t - TAKE_OFF - FADE) / FADE) : smooth((t - HANDOVER) / FADE));
     }
+    if (act.back) tidyUp(t);
     if (t >= HANDOVER) land(t, dt, beat);
     if (t < TAKE_OFF + 2 * FADE) openWings(beat.wings, clamp((t - 0.01) / 0.36, 0, 1));
     else if (act && t >= TOUCHDOWN) foldWings(t - TOUCHDOWN, beat.wings);
     else if (act && t >= HANDOVER) openWings(beat.wings, 1);
+  }
+
+  /** The robin and the sleigh fall out of the sky, and for a while nothing happens at all. */
+  function crash() {
+    const t = act.time;
+    cue(0, 'collide', () => {
+      window.carol?.hold();
+      sounds.play('collide');
+    });
+    cue(0.15, 'fall', () => sounds.play('fall', FALL_SECONDS - 0.35));
+    if (t < FALL_SECONDS) {
+      const { x, y, turn, opacity } = sleigh.crash(t);
+      // The drawing turns about the hips, so it is moved to make it turn about its middle.
+      const [hx, hy, scale] = [86, 294, 0.165];
+      const [c, s] = [Math.cos(turn * Math.PI / 180), Math.sin(turn * Math.PI / 180)];
+      const flail = wave(t * 7);
+      art.draw({
+        x: x - scale * (hx - hx * c + hy * s),
+        y: y - scale * (hy - hx * s - hy * c),
+        lean: turn,
+        scale,
+        yaw: 150,
+        pitch: 0,
+        flap: 20 + 45 * flail,
+        fore: 12 + 40 * flail,
+        hand: 30 * wave(t * 7 - 0.15),
+        spread: 0.9,
+        fan: 0.5,
+        swing: 14 * wave(t * 3),
+        haze: 1,
+        dusk: 1,
+        behind: true,
+      });
+      art.fade(opacity);
+      return;
+    }
+    cue(FALL_SECONDS, 'silence', () => {
+      sleigh.hide();
+      art.hide();
+      sounds.play('breeze', PAUSE_SECONDS + 0.6);
+    });
+    if (t >= FALL_SECONDS + PAUSE_SECONDS) comeBack();
+  }
+
+  function comeBack() {
+    const { d: unit, f: top } = document.querySelector('.scene').getScreenCTM();
+    const below = (innerHeight - top) / unit + 330;
+    change('fly');
+    act.time = COMEBACK;
+    act.back = true;
+    act.route = [
+      [COMEBACK, 230, below, 1, 330, 30, 0],
+      [7.3, 300, 760, 1, 338, 38, 0],
+      [8.1, 400, 445, 1, 351, 24, -1],
+      ...APPROACH,
+    ];
+    art.ruffle(1);
+    art.inFront(true);
+  }
+
+  /** The perched robin shakes its feathers flat and then sets its hat straight. */
+  function tidyUp(t) {
+    const since = t - TOUCHDOWN;
+    cue(COMEBACK + 0.4, 'hello', () => say('faint'));
+    cue(COMEBACK + 0.8, 'flourish', () => sounds.play('flourish'));
+    if (act.air.y < 600) cue(0, 'clear', () => art.inFront(false));
+    cue(TOUCHDOWN, 'thud', () => sounds.play('land'));
+    if (since > 0.9) art.ruffle(1 - smooth((since - 1) / 0.75));
+    cue(TOUCHDOWN + 2.3, 'relief', () => say('relieved'));
+    cue(TOUCHDOWN + 2.6, 'music', () => window.carol?.resume());
   }
 
   function takeOff(t, dt) {
@@ -509,23 +618,25 @@
     const balance = 1 - smooth((since - 0.7) / 0.35);
     const [curl, turned] = [1, 2].map((column) => follow(GRIPPING, Math.min(since, 0.4), column));
     // A quick shake of the head sets the hat straight again.
-    const shaken = (time) => 4 * pulse(time, TOUCHDOWN + 0.82, TOUCHDOWN + 1.24, 0.14) * wave((time - TOUCHDOWN) * 3.4);
-    const fix = smooth((since - 0.8) / 0.36);
+    const [size, from, to, rate, fixed] = act.back ? [8, 0.95, 1.8, 5, 1.8] : [4, 0.82, 1.24, 3.4, 0.8];
+    const shaken = (time) => size * pulse(time, TOUCHDOWN + from, TOUCHDOWN + to, 0.14) * wave((time - TOUCHDOWN) * rate);
+    const fix = smooth((since - fixed) / 0.36);
     // The pom-pom is loose, so it answers each shake a little later.
     // On the way in the head stays level while the chest comes up, with its eyes on the branch.
     trail(dt, 7 * brace + 5 * smooth(since / 0.3) * balance, 6 * brace + 5 * smooth(since / 0.2) * balance, -3.4 * shaken(t - 0.1));
     posePerched({
       ...placed,
+      lean: placed.lean + (act.back ? 0.3 * shaken(t - 0.04) : 0),
       fan: 31 * Math.max(0, tailFan(t) - 0.17),
       head: act.head.at + shaken(t),
-      askew: -9 * smooth(blended / 0.3) * (1 - fix) + 3 * Math.sin(Math.PI * clamp((fix - 0.6) / 0.4, 0, 1)),
+      askew: (act.back ? CROOKED : -9 * smooth(blended / 0.3)) * (1 - fix) + 3 * Math.sin(Math.PI * clamp((fix - 0.6) / 0.4, 0, 1)),
       steps: [0, 0],
       lifts: [0, 0],
       folds: [turned, turned],
       curls: [curl, curl],
     });
-    cue(TOUCHDOWN + 1.3, 'thanks', () => send('chirp'));
-    if (t > HOME && settled()) finish();
+    if (!act.back) cue(TOUCHDOWN + 1.3, 'thanks', () => send('chirp'));
+    if (t > HOME + (act.back ? 1.4 : 0) && settled()) finish();
   }
 
   function step(now) {
@@ -533,17 +644,34 @@
     const dt = clamp((now - act.last) / 1000, 0, 1 / 30);
     act.last = now;
     act.time += dt;
-    ({ lift, drop, fly })[act.mode](dt);
+    ({ lift, drop, fly, crash })[act.mode](dt);
     if (act) requestAnimationFrame(step);
   }
 
   let press = null;
 
+  /** Counts strokes to and fro. One only counts once it is long enough, so a trembling hand does not. */
+  function makeShakeCounter(shortest) {
+    const strokes = [];
+    let [low, high, way] = [0, 0, 0];
+    return (at) => {
+      low = Math.min(low, at);
+      high = Math.max(high, at);
+      // A stroke is measured from the last turn, wherever that was, and not from where the shaking began.
+      if (way <= 0 && at - low >= shortest) [way, high] = [1, at];
+      else if (way >= 0 && high - at >= shortest) [way, low] = [-1, at];
+      else return false;
+      strokes.push(performance.now());
+      const first = strokes[strokes.length - 2 * SHAKES];
+      return first !== undefined && strokes[strokes.length - 1] - first <= SHAKE_MS;
+    };
+  }
+
   const measure = (event) => [event.clientX - press.x, press.y - event.clientY];
 
   button.addEventListener('pointerdown', (event) => {
     if (press || robin.owner || calm.matches || event.button !== 0) return;
-    press = { id: event.pointerId, x: event.clientX, y: event.clientY, unit: button.offsetWidth / 540 };
+    press = { id: event.pointerId, mouse: event.pointerType === 'mouse', x: event.clientX, y: event.clientY, unit: button.offsetWidth / 540 };
   });
 
   addEventListener('pointermove', (event) => {
@@ -552,26 +680,33 @@
     if (!press.lifting) {
       if (Math.hypot(right, up) < LIFT_PX) return;
       // Strokes along the feathers go sideways or down, so only a clearly upward pull lifts the robin.
-      if (up < Math.abs(right) * 1.4 || robin.owner) {
-        press = null;
+      // A mouse strokes them without being pressed, so it can start sideways and pull up later.
+      const upward = press.mouse ? up >= LIFT_PX : up >= Math.abs(right) * 1.4;
+      if (!upward || robin.owner) {
+        if (!press.mouse || robin.owner) press = null;
         return;
       }
       begin('lift');
       button.dispatchEvent(new Event('lift'));
       press.lifting = true;
+      press.shakes = [right, up].map(() => makeShakeCounter(press.mouse ? MOUSE_SHAKE_PX : SHAKE_PX));
       button.classList.add('held');
       button.setPointerCapture(event.pointerId);
     }
     act.pull = [right / press.unit, up / press.unit];
+    [right, up].forEach((at, i) => { if (press.shakes[i](at)) act.shaken = true; });
   });
 
   function release(event, letFly) {
     if (event.pointerId !== press?.id) return;
-    const { lifting } = press;
+    const { lifting, mouse } = press;
     const [, up] = measure(event);
     press = null;
     button.classList.remove('held');
-    if (lifting) change(letFly && up >= FLY_PX ? 'fly' : 'drop');
+    if (!lifting) return;
+    const flying = letFly && up >= (mouse && act.shaken ? MOUSE_SHAKEN_FLY_PX : FLY_PX);
+    if (flying && act.shaken) sounds.wake();
+    change(flying ? 'fly' : 'drop');
   }
 
   addEventListener('pointerup', (event) => release(event, true));
