@@ -9,6 +9,7 @@
   const REACH = 90;
   const MIN_REACH_PX = 32;
   const DRAG_PX = 14;
+  const DOUBLE_MS = 400;
 
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const scene = document.querySelector('.breath > g');
@@ -165,7 +166,13 @@
     }
   }
 
+  function flap() {
+    if (!calm.matches) flutter.until = performance.now() + FLUTTER_MS;
+    wake();
+  }
+
   let pressedAt = null;
+  let lastClick = -Infinity;
   button.addEventListener('pointerdown', (event) => { pressedAt = { x: event.clientX, y: event.clientY }; });
 
   button.addEventListener('click', (event) => {
@@ -173,13 +180,20 @@
     const dragged = event.detail > 0 && pressedAt && Math.hypot(event.clientX - pressedAt.x, event.clientY - pressedAt.y) > DRAG_PX;
     pressedAt = null;
     if (dragged) return;
+    // The dblclick event is unreliable on touchscreens, so pairs of clicks are timed here for every kind of pointer.
+    const twice = event.timeStamp - lastClick < DOUBLE_MS;
+    lastClick = twice ? -Infinity : event.timeStamp;
+    if (twice && !calm.matches) {
+      button.dispatchEvent(new Event('dance'));
+      return;
+    }
     const now = performance.now();
     if (!notes.length) {
       const song = composeChirp();
       notes = song.map(({ at, length }) => ({ start: now + at, end: now + at + length }));
       if (!mute.checked) play(song);
     }
-    if (!calm.matches) flutter.until = now + FLUTTER_MS;
-    wake();
+    flap();
   });
+  button.addEventListener('flap', flap);
 })();
