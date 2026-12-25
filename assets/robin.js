@@ -171,6 +171,15 @@
     wake();
   }
 
+  function chirp() {
+    if (notes.length) return;
+    const now = performance.now();
+    const song = composeChirp();
+    notes = song.map(({ at, length }) => ({ start: now + at, end: now + at + length }));
+    if (!mute.checked) play(song);
+    wake();
+  }
+
   let pressedAt = null;
   let lastClick = -Infinity;
   button.addEventListener('pointerdown', (event) => { pressedAt = { x: event.clientX, y: event.clientY }; });
@@ -187,13 +196,9 @@
       button.dispatchEvent(new Event('dance'));
       return;
     }
-    const now = performance.now();
-    if (!notes.length) {
-      const song = composeChirp();
-      notes = song.map(({ at, length }) => ({ start: now + at, end: now + at + length }));
-      if (!mute.checked) play(song);
-    }
+    chirp();
     flap();
   });
+  button.addEventListener('chirp', chirp);
   button.addEventListener('flap', flap);
 })();
