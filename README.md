@@ -3,7 +3,7 @@
 An animated Christmas card, built with plain HTML, CSS and SVG. There is no build step.
 
 - `index.html` and `styles.css` are the website
-- `assets/` holds the scripts for the robin, the pine branches and the music, the snow layers, the paper texture and the favicon
+- `assets/` holds the scripts for the robin, its hints, the pine branches and the music, the snow layers, the paper texture and the favicon
 - `Snowy-owl.dc.html`, `canvas.json` and `_runtime/` are the original design export, which the website does not load
 
 GitHub Pages serves the `gh-pages` branch, which holds only the website files. Edit the site on `main` and commit, then publish it with these commands. If you change `styles.css` or a script in `assets/`, raise the `?v=` number after its name in `index.html` so browsers do not pair the new page with an old file.
@@ -18,7 +18,7 @@ git switch main
 
 ## Music
 
-The optional music is "Silent Night" by Franz Xaver Gruber (1818), which is in the public domain. `assets/music.js` plays an arrangement written for this card, so the site uses no recording.
+The music starts on the first interaction with the card and can be muted in the settings. It is "Silent Night" by Franz Xaver Gruber (1818), which is in the public domain. `assets/music.js` plays an arrangement written for this card, so the site uses no recording.
 
 ## Original design export
 
