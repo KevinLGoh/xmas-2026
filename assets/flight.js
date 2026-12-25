@@ -557,6 +557,7 @@
         return;
       }
       begin('lift');
+      button.dispatchEvent(new Event('lift'));
       press.lifting = true;
       button.classList.add('held');
       button.setPointerCapture(event.pointerId);

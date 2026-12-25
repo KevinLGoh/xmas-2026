@@ -195,6 +195,7 @@
     const dragged = event.detail > 0 && pressedAt && Math.hypot(event.clientX - pressedAt.x, event.clientY - pressedAt.y) > DRAG_PX;
     pressedAt = null;
     if (dragged || busy()) return;
+    button.dispatchEvent(new Event('tap'));
     // The dblclick event is unreliable on touchscreens, so pairs of clicks are timed here for every kind of pointer.
     const twice = event.timeStamp - lastClick < DOUBLE_MS;
     lastClick = twice ? -Infinity : event.timeStamp;

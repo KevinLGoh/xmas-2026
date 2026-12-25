@@ -7,7 +7,8 @@
   const BAR = 6;
   const VERSE_BARS = 12;
   const LOOKAHEAD_SECONDS = 3;
-  const LOUDNESS = 0.55;
+  const LOUDNESS = 0.2;
+  const FADE_IN = 0.4; // A time constant, so the full volume arrives after about 1.5 seconds.
   const TRANSPOSE = -2;
 
   /** Each note is a MIDI number and a length in quaver beats. */
@@ -33,7 +34,7 @@
   const mute = document.querySelector('#mute-music');
   const Live = window.AudioContext || window.webkitAudioContext;
   if (!Live) {
-    mute.disabled = true;
+    mute.checked = mute.disabled = true;
     return;
   }
 
@@ -151,7 +152,7 @@
     if (audible) live.resume().catch(() => {});
     else rest = setTimeout(() => live.suspend(), 900);
     volume.gain.cancelScheduledValues(live.currentTime);
-    volume.gain.setTargetAtTime(audible ? LOUDNESS : 0, live.currentTime, audible ? 0.5 : 0.15);
+    volume.gain.setTargetAtTime(audible ? LOUDNESS : 0, live.currentTime, audible ? FADE_IN : 0.15);
   }
 
   /** Lets the robin dance in time. The wait allows for the delay before a sound leaves the speakers. */
@@ -164,7 +165,7 @@
     },
   };
 
-  mute.addEventListener('change', () => {
+  function start() {
     playing = !mute.checked;
     if (!live) {
       if (!playing) return;
@@ -178,7 +179,24 @@
       setInterval(schedule, 500);
     }
     update();
-  });
+  }
+
+  mute.addEventListener('change', start);
+
+  // Browsers only allow sound from these events, and a finger counts once it leaves the screen.
+  const GESTURES = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'];
+
+  function firstInteraction(event) {
+    // Opening the settings does not count, so the music can be muted before it is ever heard.
+    if (event.target.closest?.('.gear, .settings')) return;
+    if (event.type === 'pointerdown' && event.pointerType !== 'mouse') return;
+    if (event.type === 'keydown' && (event.key.toLowerCase() !== 'f' || event.metaKey || event.ctrlKey || event.altKey)) return;
+    if (!mute.checked) start();
+    // The browser can turn down the first try, so this keeps listening until the music is running.
+    if (mute.checked || live.state === 'running') for (const type of GESTURES) removeEventListener(type, firstInteraction);
+  }
+
+  for (const type of GESTURES) addEventListener(type, firstInteraction, { passive: true });
 
   document.addEventListener('visibilitychange', () => { if (live) update(); });
 })();
