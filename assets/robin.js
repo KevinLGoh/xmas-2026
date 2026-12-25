@@ -188,6 +188,8 @@
   button.addEventListener('pointerdown', (event) => { pressedAt = { x: event.clientX, y: event.clientY }; });
 
   button.addEventListener('click', (event) => {
+    // Safari does not focus a button when it is clicked, and F only works while the robin has focus.
+    button.focus({ preventScroll: true });
     // Stroking the feathers can end in a click too. Keyboard clicks have no press to compare with.
     const dragged = event.detail > 0 && pressedAt && Math.hypot(event.clientX - pressedAt.x, event.clientY - pressedAt.y) > DRAG_PX;
     pressedAt = null;
