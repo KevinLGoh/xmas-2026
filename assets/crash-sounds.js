@@ -1,14 +1,13 @@
-/** Gentle cartoon sounds for the robin's collision. They follow the switch for sound effects, and the tune among them follows the one for music. */
+/** Gentle cartoon sounds for the robin's collision. They follow the switch for sound effects. */
 (() => {
   'use strict';
 
-  const switches = { effects: document.querySelector('#mute-chirp'), tune: document.querySelector('#mute-music') };
+  const mute = document.querySelector('#mute-chirp');
   const Live = window.AudioContext || window.webkitAudioContext;
   const JINGLE = [4186, 5274, 6645, 7902];
   const between = (a, b) => a + Math.random() * (b - a);
 
   let live;
-  let outputs;
   let output;
   let noise;
 
@@ -16,12 +15,9 @@
     if (!Live) return;
     if (!live) {
       live = new Live();
-      outputs = Object.fromEntries(Object.entries(switches).map(([name, mute]) => {
-        const gain = live.createGain();
-        gain.gain.value = mute.checked ? 0 : 1;
-        gain.connect(live.destination);
-        return [name, gain];
-      }));
+      output = live.createGain();
+      output.gain.value = mute.checked ? 0 : 1;
+      output.connect(live.destination);
       noise = live.createBuffer(1, live.sampleRate * 2, live.sampleRate);
       const data = noise.getChannelData(0);
       for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
@@ -29,9 +25,7 @@
     if (live.state !== 'running') live.resume().catch(() => {});
   }
 
-  for (const [name, mute] of Object.entries(switches)) {
-    mute.addEventListener('change', () => { if (live) outputs[name].gain.setTargetAtTime(mute.checked ? 0 : 1, live.currentTime, 0.03); });
-  }
+  mute.addEventListener('change', () => { if (live) output.gain.setTargetAtTime(mute.checked ? 0 : 1, live.currentTime, 0.03); });
 
   /** A volume that follows a list of [seconds, level]. */
   function envelope(at, points) {
@@ -101,15 +95,6 @@
     breeze(at, seconds) {
       rush(at, 'bandpass', [[0, 340], [seconds * 0.45, 560], [seconds, 320]], [[0, 0], [seconds * 0.35, 0.03], [seconds * 0.6, 0.022], [seconds, 0]], 1.1);
     },
-    /** A quick run up in the key of the carol, with a cheeky pair of notes on top. */
-    flourish(at) {
-      const notes = [[0, 58], [0.1, 62], [0.2, 65], [0.3, 70], [0.4, 74], [0.56, 77], [0.72, 74], [0.88, 82]];
-      for (const [seconds, note] of notes) {
-        const hertz = 440 * 2 ** ((note - 69) / 12);
-        tone(at + seconds, 'triangle', [[0, hertz]], [[0, 0], [0.008, 0.075], [0.09, 0.03], [seconds > 0.8 ? 0.7 : 0.24, 0]]);
-        tone(at + seconds, 'sine', [[0, hertz * 4]], [[0, 0], [0.005, 0.01], [0.09, 0]]);
-      }
-    },
     land(at) {
       rush(at, 'lowpass', [[0, 520], [0.14, 180]], [[0, 0], [0.012, 0.12], [0.18, 0]]);
       tone(at, 'sine', [[0, 105], [0.1, 62]], [[0, 0], [0.01, 0.12], [0.15, 0]]);
@@ -120,9 +105,7 @@
     /** Browsers only start sound from a press or a release, so this has to be called from one. */
     wake,
     play(name, seconds) {
-      if (live?.state !== 'running') return;
-      output = outputs[name === 'flourish' ? 'tune' : 'effects'];
-      SOUNDS[name](live.currentTime + 0.02, seconds);
+      if (live?.state === 'running') SOUNDS[name](live.currentTime + 0.02, seconds);
     },
   };
 })();
