@@ -326,7 +326,7 @@
   }
 
   function makeWing(defs, parent, name) {
-    const quills = $$('.wing > g > g > g');
+    const quills = $$('.wing-place .wing > g > g > g'); // The far wing is a copy with the same classes inside.
     const resting = restingPlaces(quills);
     const palettes = ['arm', 'hand'].map((half) => makePalette(defs, `${name}-${half}`));
     const feathers = wingFeathers(1).list.map(([hand, tone, , , , length], i) => {
@@ -340,6 +340,43 @@
     // A soft web behind the long feathers closes the gaps between their tips.
     const web = add(group, `<path fill="url(#fly-${name}-hand-${TONES[1]})"/>`, group.firstElementChild);
     return { group, palettes, items, bone: bone.firstElementChild, web: web.firstElementChild };
+  }
+
+  const FLANK = [430, 610]; // The middle of the folded wing.
+
+  /**
+   * The near wing puts on the surface of the resting one as it folds, always inside its own outline.
+   * Once it is fully dressed the two look the same, so they can change places without ever showing together.
+   */
+  function makeDress(defs, wing) {
+    const drop = $('#wing path').getAttribute('d');
+    defs.insertAdjacentHTML('beforeend', `<clipPath id="fly-dress"><path/><path d="${drop}"/></clipPath><clipPath id="fly-trim"><path d="${drop}"/></clipPath>`);
+    const loose = add(wing.group);
+    loose.append(...[...wing.group.children].filter((child) => child !== loose));
+    const surface = add(wing.group);
+    surface.setAttribute('clip-path', 'url(#fly-dress)');
+    add(surface).append(copy($('.wing-place .wing')));
+    const [outline, filled] = $$('#fly-dress path', defs);
+    return { loose, surface, outline, filled, trim: $('#fly-trim path', defs) };
+  }
+
+  function wearDress({ loose, surface, outline, filled, trim }, { web, items }, amount) {
+    // It turns with the feathers until they lie still.
+    const turned = [4, 13].reduce((sum, i) => {
+      const [, , c, d] = items[i].element.getAttribute('transform').match(/-?[\d.]+/g).map(Number);
+      return sum + ((-Math.atan2(c, d) * 180 / Math.PI - items[i].resting.angle + 540) % 360 - 180) / 2;
+    }, 0);
+    const follow = `rotate(${turned.toFixed(2)} ${FOLDED.corner})`;
+    const sized = (size) => `${follow} translate(${FLANK[0] - MIDDLE[0]} ${FLANK[1] - MIDDLE[1]}) scale(${size.toFixed(4)}) translate(${-FLANK[0]} ${-FLANK[1]})`;
+    surface.style.display = amount > 0 ? '' : 'none';
+    if (amount > 0) loose.setAttribute('clip-path', 'url(#fly-trim)');
+    else loose.removeAttribute('clip-path');
+    if (amount <= 0) return;
+    surface.style.opacity = smooth(amount * 1.4);
+    surface.firstElementChild.setAttribute('transform', `${follow} translate(${-MIDDLE[0]} ${-MIDDLE[1]})`);
+    outline.setAttribute('d', web.getAttribute('d'));
+    filled.setAttribute('transform', sized(Math.max(0.01, smooth(amount * 1.5))));
+    trim.setAttribute('transform', sized(1 + 0.8 * (1 - smooth(amount * 1.5))));
   }
 
   let stage;
@@ -381,7 +418,7 @@
       wing.group.setAttribute('transform', `translate(${MIDDLE})`);
       wing.group.style.display = 'none';
       $(place).after(wing.group);
-      return { wing, sign };
+      return { wing, sign, dress: sign > 0 ? makeDress(colours, wing) : null };
     });
     return { perched, root, overlay, parts, order: '', fine: true, shadows: $$('path[fill="#1E110A"]', root) };
   }
@@ -505,8 +542,13 @@
     });
     const show = (point) => point.map((value) => value.toFixed(1)).join(' ');
     const edge = ends.slice(1).map((end, i) => `Q${show(ends[i])} ${show(end.map((value, k) => (value + ends[i][k]) / 2))}`).join('');
-    web.setAttribute('d', `M${show(at(...tip))}L${show(ends[0])}${edge}L${show(at(-6, 27))}L${show(at(wrist[0] * 0.5, 26 + wrist[1] * 0.5))}L${show(at(wrist[0], wrist[1] + 21))}Z`);
+    // The web draws back from the front edge as the wing folds, so it never shows as a dark gap there.
+    const middle = [0, 1].map((k) => ends.reduce((sum, end) => sum + end[k], 0) / ends.length);
+    const front = (along, back) => show(at(along, back).map((value, k) => mix(value, middle[k], 0.3 * smooth(fold / 0.3))));
+    web.setAttribute('d', `M${front(...tip)}L${show(ends[0])}${edge}L${front(-6, 27)}L${front(wrist[0] * 0.5, 26 + wrist[1] * 0.5)}L${front(wrist[0], wrist[1] + 21)}Z`);
     const points = [[-6, 27], [wrist[0] * 0.33, 27 + wrist[1] * 0.33], [wrist[0] * 0.67, 25 + wrist[1] * 0.67], [wrist[0], wrist[1] + 21], tip.map((value, i) => value + i * 13)];
+    // The front edge of a folded wing is made of feathers alone.
+    bone.setAttribute('stroke-width', (18 * (1 - smooth(fold / 0.3))).toFixed(1));
     bone.setAttribute('d', `M${points.map(([along, back]) => at(along, back).map((value) => value.toFixed(1)).join(' ')).join('L')}`);
     const dim = depth(0, 0, sign) < -0.35 ? 0.82 : 1;
     // In front of the moon, a slightly paler near wing still shows against the belly.
@@ -664,12 +706,18 @@
         legs.curled.append(clone);
       }
     },
-    /** Opens the wings of the perched drawing. */
-    openPerched(wings, opacity, farWings = wings) {
-      for (const { wing, sign } of stage.perched) {
-        wing.group.style.display = opacity > 0 ? '' : 'none';
-        wing.group.style.opacity = opacity;
-        if (opacity > 0) drawWing(wing, sign, view(0, REST, 0, 0), { ...(sign > 0 ? wings : farWings), roll: 0 }, 0, 0);
+    /** Opens the wings of the perched drawing. Settled runs to 1, where the resting wing takes over and these are put away. */
+    openPerched(wings, settled, farWings = wings) {
+      for (const { wing, sign, dress } of stage.perched) {
+        wing.group.style.display = settled < 1 ? '' : 'none';
+        if (settled >= 1) continue;
+        drawWing(wing, sign, view(0, REST, 0, 0), { ...(sign > 0 ? wings : farWings), roll: 0 }, 0, 0);
+        if (dress) wearDress(dress, wing, settled);
+        else {
+          // The far wing slips behind the body as it folds, so nothing of it is left above the back.
+          const away = smooth((farWings.fold - 0.06) / 0.42);
+          wing.group.setAttribute('transform', `translate(${MIDDLE[0] + 100 * away} ${MIDDLE[1] + 25 * away})`);
+        }
       }
     },
     fade(opacity) { stage.root.style.opacity = opacity; },

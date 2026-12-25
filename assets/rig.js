@@ -258,10 +258,12 @@
     for (const element of rig.head) element.setAttribute('transform', `rotate(${head.toFixed(3)} ${NECK})${askew && element.matches('.hat') ? ` rotate(${askew.toFixed(2)} ${HAT_BASE})` : ''}`);
     const [sx, sy] = turn(SHOULDER, head * headWeight(SHOULDER), NECK);
     const follow = `translate(${(sx - SHOULDER[0]).toFixed(2)} ${(sy - SHOULDER[1]).toFixed(2)})`;
-    rig.wing.setAttribute('transform', `${follow} rotate(${wing.toFixed(2)} ${WING_ROOT})`);
-    rig.wingShadow.style.opacity = clamp(1 - wing / 15, 0, 1);
-    rig.farWing.setAttribute('display', wing > 1 ? 'inline' : 'none');
-    rig.farWing.setAttribute('transform', `${follow} translate(30 0) rotate(${(wing * 1.5).toFixed(2)} ${WING_ROOT})`);
+    for (const element of [rig.wing, rig.wingShadow]) element.setAttribute('transform', `${follow} rotate(${wing.toFixed(2)} ${WING_ROOT})`);
+    rig.wingShadow.style.opacity = clamp(1 - wing / 30, 0, 1);
+    // The far wing waits behind the body and opens a little later, so its tip never shows beside the near one.
+    const out = smooth((wing - 10) / 24);
+    rig.farWing.setAttribute('display', wing > 10 ? 'inline' : 'none');
+    rig.farWing.setAttribute('transform', `${follow} translate(${(100 - 70 * out).toFixed(1)} ${(10 - 10 * out).toFixed(1)}) rotate(${(wing * 1.5 * out).toFixed(2)} ${WING_ROOT})`);
     rig.tail.setAttribute('transform', `rotate(${tail.toFixed(3)} ${TAIL_ROOT})`);
     rig.bendHat(hat);
     rig.pom.setAttribute('transform', `rotate(${hat.toFixed(3)} ${HAT_FOLD})`);
@@ -269,7 +271,7 @@
 
   function rest() {
     body.setAttribute('transform', bodyBase);
-    for (const element of [rig.thighs, rig.wing, rig.tail, rig.pom, ...rig.head]) element.removeAttribute('transform');
+    for (const element of [rig.thighs, rig.wing, rig.wingShadow, rig.tail, rig.pom, ...rig.head]) element.removeAttribute('transform');
     rig.farWing.setAttribute('display', 'none');
     tuckLegs(false);
     fanTail(0);

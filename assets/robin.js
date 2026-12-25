@@ -15,7 +15,7 @@
   const scene = document.querySelector('.breath > g');
   const jaw = document.querySelector('.jaw');
   const wing = document.querySelector('.wing');
-  const wingShadow = document.querySelector('.wing-shadow');
+  const wingShadow = document.querySelector('.wing-cast');
   const button = document.querySelector('.robin');
   const mute = document.querySelector('#mute-chirp');
 
@@ -69,7 +69,8 @@
     else flutter.phase += dt * Math.PI * 2 * 6.5;
     const lift = flutter.strength * (0.5 - 0.5 * Math.cos(flutter.phase));
     const [x, y] = SHOULDER;
-    wing.setAttribute('transform', lift ? `translate(${x} ${y}) rotate(${(lift * 25).toFixed(2)}) scale(1 ${(1 - lift * 0.16).toFixed(3)}) translate(${-x} ${-y})` : '');
+    const raised = lift ? `translate(${x} ${y}) rotate(${(lift * 25).toFixed(2)}) scale(1 ${(1 - lift * 0.16).toFixed(3)}) translate(${-x} ${-y})` : '';
+    for (const element of [wing, wingShadow]) element.setAttribute('transform', raised);
     wingShadow.setAttribute('opacity', (1 - lift).toFixed(2));
     return flutter.strength > 0;
   }
