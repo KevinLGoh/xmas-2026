@@ -66,10 +66,9 @@
   }
 
   const SOUNDS = {
-    /** Sleigh bells that come closer for as many seconds as are given. */
-    approach(at, seconds) {
-      const count = Math.floor(seconds / 0.17);
-      for (let i = 0; i < count; i++) jingle(at + i * 0.17, (i % 2 ? 0.6 : 1) * (0.003 + 0.022 * (i / count) ** 1.6));
+    /** One shake of the sleigh bells, as loud as the sleigh is near, from 0 to 1. */
+    bell(at, near) {
+      jingle(at, 0.003 + 0.024 * near);
     },
     collide(at) {
       rush(at, 'lowpass', [[0, 1500], [0.35, 260]], [[0, 0], [0.02, 0.2], [0.4, 0]]);
@@ -92,8 +91,10 @@
         if (Math.random() < 0.5) jingle(at + t, 0.012 * left ** 1.5);
       }
     },
-    breeze(at, seconds) {
-      rush(at, 'bandpass', [[0, 340], [seconds * 0.45, 560], [seconds, 320]], [[0, 0], [seconds * 0.35, 0.03], [seconds * 0.6, 0.022], [seconds, 0]], 1.1);
+    /** Heard from far away, with the snow muffling it. */
+    ground(at) {
+      tone(at, 'sine', [[0, 82], [0.22, 38]], [[0, 0], [0.02, 0.26], [0.42, 0]]);
+      rush(at, 'lowpass', [[0, 240], [0.7, 110]], [[0, 0], [0.03, 0.2], [0.8, 0]]);
     },
     land(at) {
       rush(at, 'lowpass', [[0, 520], [0.14, 180]], [[0, 0], [0.012, 0.12], [0.18, 0]]);

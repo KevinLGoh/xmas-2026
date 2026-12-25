@@ -585,10 +585,10 @@
    * Draws the robin at one moment. Yaw is 0 facing right, 90 facing away, 180 facing left and 270 facing the viewer.
    * Pitch is the slope of the back. Lean tips the whole drawing about the hips, as the perched one does.
    * Flap, fore and hand raise the wing in degrees at the shoulder, elbow and wrist. Flex sweeps the hand back from the wrist, twist tips the front edge up, and spread opens it from 0 to 1.
-   * Askew tips the hat, and behind puts the robin behind the distant trees.
+   * Askew tips the hat, hatless leaves it out, and behind puts the robin behind the distant trees.
    * Curled lowers the curled-up feet out of the belly feathers. Stride swings the legs, backwards when it is positive. Haze runs from 0 to 1 with distance, and dusk darkens it further.
    */
-  function draw({ x, y, scale, yaw, pitch, lean = 0, nod = 0, roll = 0, flap, fore = flap, hand, spread, twist = 0, flex = 0, fan = 0, legs = 0, curled = 0, stride = 0, swing = 0, haze = 0, dusk = 0, askew = 0, behind: hidden = false }) {
+  function draw({ x, y, scale, yaw, pitch, lean = 0, nod = 0, roll = 0, flap, fore = flap, hand, spread, twist = 0, flex = 0, fan = 0, legs = 0, curled = 0, stride = 0, swing = 0, haze = 0, dusk = 0, askew = 0, hatless = false, behind: hidden = false }) {
     const { parts, root, overlay } = stage;
     haze *= mix(0.93, 1, dusk);
     const seen = view(yaw, pitch, roll, dusk);
@@ -637,6 +637,8 @@
       parts.legs.group.style.opacity = smooth(legs * 3);
       parts.legs.group.setAttribute('transform', `${bank} scale(${(width * Math.hypot(cy, 0.7 * sy)).toFixed(3)} 1) translate(${(hx - MIDDLE[0] + 40 * (1 - legs)).toFixed(2)} ${(hy - MIDDLE[1] - 40 - 90 * (1 - legs)).toFixed(2)}) rotate(${(64 * (1 - legs) + stride).toFixed(2)}) scale(1 ${(mix(0.5, 1, legs) * (1 + Math.abs(stride) / 200)).toFixed(3)}) translate(${34 - HIPS[0]} ${31 - HIPS[1]})`);
     }
+
+    for (const { hat } of [parts.side, parts.rear, parts.front]) hat.group.style.display = hatless ? 'none' : '';
 
     const beside = smooth((Math.abs(cy) - 0.49) / 0.06);
     const endOn = 1 - smooth((Math.abs(cy) - 0.53) / 0.06);
