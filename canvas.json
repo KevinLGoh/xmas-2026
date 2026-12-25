@@ -1,0 +1,15 @@
+{
+  "artboards": [
+    {
+      "file": "Snowy-owl.dc.html",
+      "x": 3840,
+      "y": 0,
+      "w": 1200,
+      "h": 1500,
+      "title": "Misty robin"
+    }
+  ],
+  "launch": {
+    "view": "canvas"
+  }
+}
