@@ -9,7 +9,13 @@ body{margin:0;background:#102C23}
 .paper{position:absolute;inset:0;opacity:.68;pointer-events:none;background:url(assets/6acecdbadf619fa444d664b55eea0528.png) 50% 0/calc(var(--w)*.42667)}
 /* An invisible button over the robin, so mouse, touch, stylus and keyboard all reach it. */
 .robin{position:absolute;left:calc(50% - var(--w)*.25);top:calc(var(--horizon) - var(--w)*.7);width:calc(var(--w)*.45);height:calc(var(--w)*.54);padding:0;border:0;border-radius:50%;background:none;cursor:pointer;touch-action:pinch-zoom;-webkit-tap-highlight-color:transparent}
-.robin:focus-visible{outline:3px solid #F8F2E5;outline-offset:4px}
+.music{position:absolute;top:calc(16px + env(safe-area-inset-top));right:calc(16px + env(safe-area-inset-right));width:44px;height:44px;padding:10px;border:1px solid rgba(248,242,229,.45);border-radius:50%;background:rgba(20,45,37,.55);color:#F8F2E5;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.music[hidden]{display:none}
+.music svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.music .speaker{fill:currentColor}
+.music .sound-on,.music.playing .sound-off{display:none}
+.music.playing .sound-on{display:inline}
+.robin:focus-visible,.music:focus-visible{outline:3px solid #F8F2E5;outline-offset:4px}
 .message{position:absolute;inset:var(--horizon) 0 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--w)*.02);text-align:center}
 .greeting{margin:0;font:600 calc(var(--w)*.105)/1.08 'Cormorant Garamond','Times New Roman',Times,serif;white-space:nowrap;color:#7F1A2A;text-shadow:0 1px 3px rgba(84,24,32,.1)}
 .wish{margin:0;font:600 max(16px,calc(var(--w)*.0433))/1.33 'Dancing Script','Brush Script MT',cursive;color:#1D4334}
