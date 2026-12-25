@@ -7,12 +7,14 @@
   const GRIP = 45; // How far the robin is pulled before its toes slip off the branch, in units of the drawing.
   const MAX_SIDEWAYS = 230;
   const MAX_HEIGHT = 330;
-  const PERCH = [538, 571]; // Where the middle of the flight drawing sits when the robin is on the branch.
-  const TAKE_OFF = 0.5;
+  const PERCH = [516, 549]; // Where the middle of the flight drawing sits when the robin is on the branch.
+  const RELEASE = 0.42; // The toes let go once the legs are straight.
+  const TAKE_OFF = 0.6;
   const TOUCHDOWN = 9.35;
   const HANDOVER = 8.85; // From here on the perched drawing takes over again.
-  const FADE = 0.09;
-  const NEAR = 1.1; // The flight drawing is a little slimmer, so this size matches the perched one.
+  const FADE = 0.08; // One drawing fades in over the other, which then fades out, so neither pops.
+  const MOON = [600, 488];
+  const UPRIGHT = 42; // How steeply the perched robin holds its back.
   const HOME = 11;
 
   const robin = window.robinRig;
@@ -35,18 +37,20 @@
   /** Slows down smoothly towards a limit instead of stopping dead at it. */
   const rubber = (value, limit) => limit * Math.tanh(value / limit);
 
-  /** Seconds since take-off began, where the robin is, its size, which way it faces and how far its nose is up. */
+  /** Seconds since take-off began, where the robin is, its size, which way it faces and how far its nose is up and how it banks. */
   const ROUTE = [
-    [1.1, 676, 372, 0.84, 38, 34],
-    [1.7, 772, 372, 0.38, 78, 30],
-    [2.5, 846, 452, 0.13, 100, 16],
-    [3.3, 775, 505, 0.105, 158, 6],
-    [4.4, 545, 452, 0.1, 180, 2],
-    [5.5, 325, 492, 0.105, 212, 2],
-    [6.3, 262, 512, 0.135, 272, 8],
-    [7.2, 318, 436, 0.31, 290, 16],
-    [8, 432, 388, 0.7, 304, 26],
-    [8.5, 520, 402, 1.04, 338, 36],
+    [0.95, 598, 408, 0.97, 8, 14, 4],
+    [1.3, 696, 368, 0.76, 30, 3, 10],
+    [1.75, 806, 362, 0.46, 54, 4, 13],
+    [2.3, 918, 388, 0.22, 74, 5, 4],
+    [2.95, 984, 424, 0.17, 112, 4, -8],
+    [3.5, 900, 436, 0.165, 150, 3, -6],
+    [4.5, 600, 420, 0.165, 164, 2, 0],
+    [5.5, 330, 470, 0.165, 198, 4, -9],
+    [6.3, 258, 494, 0.195, 252, 12, -30],
+    [7.2, 318, 430, 0.33, 296, 16, -24],
+    [7.9, 424, 394, 0.64, 330, 21, -9],
+    [8.4, 492, 404, 0.91, 353, 33, -1],
   ];
 
   /** A smooth curve through one column of the route. */
@@ -70,6 +74,7 @@
   function begin(mode) {
     robin.owner = 'flight';
     prepare();
+    art.prepare();
     act = {
       mode,
       time: 0,
@@ -121,10 +126,10 @@
   /** Before the toes let go, the heels come up while the tips still hold the snow. */
   const tiptoe = (height, free) => ({ grip: clamp(height / 13, 0, 1) * (1 - free) });
 
-  function posePerched(extra = {}) {
+  function posePerched(extra = {}, still = 0) {
     const free = smooth((act.height.at - 12) / 26);
     act.airborne = free;
-    const legs = dangle(act.time + 5, free, act.across.speed * 0.02);
+    const legs = dangle(act.time + 5, free * (1 - still), act.across.speed * 0.02);
     const { grip } = tiptoe(act.height.at, free);
     const legParts = {
       steps: legs.steps,
@@ -153,10 +158,10 @@
   };
 
   /** The head, tail and hat trail behind whatever the body is doing. */
-  function trail(dt, head, tail) {
+  function trail(dt, head, tail, loose = 0) {
     spring(act.head, head, 90, 13, dt);
     spring(act.tail, tail + clamp(act.across.speed * 0.035 - act.height.speed * 0.02, -14, 14), 120, 9, dt);
-    spring(act.hat, clamp(act.across.speed * 0.05 + act.height.speed * 0.035, -20, 24) - act.head.speed * 0.05, 130, 8, dt);
+    spring(act.hat, clamp(act.across.speed * 0.05 + act.height.speed * 0.035, -20, 24) - act.head.speed * 0.05 + loose, 130, 8, dt);
   }
 
   function lift(dt) {
@@ -182,7 +187,8 @@
     const { across, height, seconds } = act.from;
     const t = act.time / seconds;
     const left = 1 - smooth(t);
-    act.across.speed = 0;
+    // Speed left over from the lift would keep the hat leaning, and the robin would never settle.
+    act.across.speed = act.height.speed = 0;
     act.across.at = across * left;
     act.height.at = height * left;
     trail(dt, 0, 0);
@@ -214,49 +220,68 @@
   /** The way back always ends in the same place, but it starts wherever the robin was let go. */
   function plan() {
     const { across, height } = act.from;
-    const start = [TAKE_OFF, PERCH[0] + across + 14, PERCH[1] - height - 96, NEAR, 4, 40];
-    return [start, ...ROUTE, [HANDOVER, PERCH[0], PERCH[1] - 128, NEAR, 360, 42]];
+    const start = [TAKE_OFF, PERCH[0] + across + 20, PERCH[1] - height - 44, 1, 0, UPRIGHT, 0];
+    return [start, ...ROUTE, [HANDOVER, PERCH[0], PERCH[1] - 100, 1, 360, UPRIGHT, 0], [TOUCHDOWN, ...PERCH, 1, 360, UPRIGHT, 0]];
   }
 
   function airPose(t, dt) {
     const at = (column, read) => follow(act.route, t, column, read);
     const scale = Math.exp(at(3, Math.log));
-    const yaw = at(4);
-    const distant = smooth((0.5 - scale) / 0.36);
+    // The pose holds still while one drawing takes over from the other.
+    const away = smooth((t - TAKE_OFF - FADE) / 0.34);
+    const yaw = at(4) * away;
+    const distant = smooth((0.5 - scale) / 0.34);
     // Far away the robin beats its wings in short bursts and glides in between.
-    const cruise = pulse(t, 2.6, 6.2, 0.4);
-    const beating = 1 - cruise * smooth(0.5 + 2.2 * wave(t * 0.92 + 0.1));
-    const braking = smooth((t - 8) / 0.6);
+    const cruise = pulse(t, 3.4, 6.2, 0.3);
+    const beating = 1 - cruise * smooth(0.5 + 2.2 * wave(t * 0.92 - 0.02));
+    const braking = smooth((t - 7.8) / 0.75);
     // The last few beats are timed so the wings are up when the perched drawing takes over.
     if (t >= 8) act.hurry ??= (Math.round(act.beat + 4.6) - act.beat) / (HANDOVER - t);
-    act.beat += dt * (act.hurry ?? mix(5, 3.6, distant));
-    const stroke = Math.cos(2 * Math.PI * act.beat);
-    const late = Math.cos(2 * Math.PI * act.beat - 0.95);
-    const rising = Math.max(0, Math.sin(2 * Math.PI * act.beat - Math.PI));
+    if (act.time < HANDOVER) act.beat += dt * (act.hurry ?? mix(3.4, mix(5, 3.6, distant), smooth((t - TAKE_OFF) / 0.4)));
+    // Each joint follows the one before it, so a beat runs along the wing from the shoulder to the tip.
+    const beat = (lag) => Math.cos(2 * Math.PI * (act.beat - lag));
+    const [stroke, middle, late] = [beat(0), beat(0.07), beat(0.17)];
+    const pushing = Math.sin(2 * Math.PI * act.beat);
+    const rising = Math.max(0, -pushing);
     const turning = (at(4) - follow(act.route, Math.max(TAKE_OFF, t - 0.05), 4)) / 0.05;
+    // The first beats are the strongest.
+    const power = 1 + 0.25 * (1 - smooth((t - TAKE_OFF) / 0.7)) + 0.12 * braking;
+    const opened = smooth((t - TAKE_OFF) / 0.14) * smooth((HANDOVER - t) / 0.16 + 0.15);
     act.swing = mix(act.swing ?? 0, clamp(8 * stroke * beating - turning * 0.06, -20, 14), 1 - Math.exp(-dt * 9));
-    const bob = -9 * Math.sin(2 * Math.PI * act.beat) * beating * scale;
+    const bob = -6.5 * pushing * beating * scale * smooth((t - TAKE_OFF) / 0.2) * smooth((HANDOVER - t) / 0.2);
     return {
       x: at(1),
       y: at(2) + bob - cruise * (1 - beating) * -5,
       scale,
       yaw,
-      pitch: at(5) + 3 * stroke * beating * (1 - distant),
-      roll: clamp(turning * 0.16, -24, 24) + 12 * cruise,
-      flap: mix(11, 14 + 46 * stroke, beating) + 8 * braking,
-      hand: mix(5, 12 + 60 * late, beating),
-      spread: mix(0.94, 1 - 0.42 * rising, beating),
-      fan: Math.max(braking, 1 - smooth((t - 0.6) / 0.5)),
-      legs: Math.max(smooth((t - 8) / 0.7), 1 - smooth((t - 0.55) / 0.4)),
-      swing: act.swing,
-      haze: distant,
+      pitch: mix(UPRIGHT, at(5), 0.62 * away) + 3 * stroke * beating * (1 - distant) * away * smooth((HANDOVER - t) / 0.3),
+      nod: act.head.at * (1 - smooth((t - TAKE_OFF - 2 * FADE) / 0.3)),
+      roll: at(6),
+      // Lowered wings cannot be told from the round belly in a silhouette, so far away the beat stays higher.
+      flap: mix(44, mix(12, 44, distant) + mix(50, 24, distant) * power * stroke, beating) + 8 * braking,
+      fore: mix(40, mix(10, 42, distant) + mix(56, 29, distant) * power * middle, beating) + 6 * braking,
+      hand: mix(30, mix(2, 34, distant) + mix(62, 40, distant) * late, beating),
+      spread: mix(0.96, 1 - 0.5 * rising * (1 - 0.6 * distant), beating) * mix(0.45, 1, opened),
+      twist: mix(3, -15 * pushing, beating) * (1 - braking) + 10 * braking,
+      // The tail closes behind the body to fly straight. It opens to steer and to brake.
+      fan: Math.max(0.02 + 0.16 * clamp(Math.abs(turning) / 90, 0, 1), braking, 0.5 * (1 - smooth((t - TAKE_OFF) / 0.3))),
+      grown: opened,
+      legs: Math.max(smooth((t - 7.9) / 0.55), 1 - smooth((t - 0.82) / 0.38)),
+      // The legs trail for a moment after the push, and reach forwards to land.
+      stride: 30 * pulse(t, TAKE_OFF + 1.5 * FADE, 1.25, 0.16) - 28 * smooth((t - 8.05) / 0.35) + 12 * smooth((t - 8.5) / (HANDOVER - 8.5)),
+      swing: (act.swing + 8) * away * smooth((HANDOVER - t) / 0.5),
+      haze: smooth((0.88 - scale) / 0.74),
+      dusk: smooth((390 - Math.hypot(at(1) - MOON[0], at(2) - MOON[1])) / 130) * pulse(t, 2.6, 6.3, 0.9),
     };
   }
 
-  const showPerched = (visible) => {
+  function showPerched(opacity) {
     const { legLayers, wing } = prepare();
-    for (const element of [wing.closest('.breath'), ...legLayers.map((layer) => layer.element)]) element.style.visibility = visible ? '' : 'hidden';
-  };
+    for (const { style } of [wing.closest('.breath'), ...legLayers.map((layer) => layer.element)]) {
+      style.opacity = opacity < 1 ? opacity : '';
+      style.visibility = opacity > 0 ? '' : 'hidden';
+    }
+  }
 
   /** Puts the perched drawing exactly where the flight drawing is, so one can replace the other. */
   function shadowFlight({ x, y }) {
@@ -271,15 +296,15 @@
       act.route = plan();
       act.across.speed = act.height.speed = 0;
     }
-    if (t < TAKE_OFF + FADE) takeOff(t, dt);
-    if (t >= TAKE_OFF && t < HANDOVER + FADE) {
+    if (t < TAKE_OFF + 2 * FADE) takeOff(t, dt);
+    if (t >= TAKE_OFF && t < HANDOVER + 2 * FADE) {
       const air = airPose(Math.min(t, HANDOVER), dt);
       if (t > HANDOVER) Object.assign(air, landingSpot(t));
       act.air = air;
       art.show();
       art.draw(air);
-      art.fade(smooth((t - TAKE_OFF) / FADE) * smooth((HANDOVER + FADE - t) / FADE));
-      cue(TAKE_OFF + FADE, 'leave', () => showPerched(false));
+      art.fade(smooth((t - TAKE_OFF) / FADE) * smooth((HANDOVER + 2 * FADE - t) / FADE));
+      showPerched(t < HANDOVER ? 1 - smooth((t - TAKE_OFF - FADE) / FADE) : smooth((t - HANDOVER) / FADE));
     }
     if (t >= HANDOVER) land(t, dt);
   }
@@ -287,49 +312,57 @@
   function takeOff(t, dt) {
     const { across, height } = act.from;
     const perched = 1 - smooth(height / 40);
-    const crouch = perched * pulse(t, 0, 0.34, 0.15);
-    const push = clamp((t - 0.2) / (TAKE_OFF - 0.2), 0, 1) ** 1.7;
+    // The body sinks, then the legs straighten at the speed at which the robin leaves the branch.
+    const crouch = perched * smooth(t / 0.24) * (1 - clamp((t - 0.28) / (RELEASE - 0.28), 0, 1) ** 1.2);
+    const push = clamp((t - RELEASE) / (TAKE_OFF - RELEASE), 0, 1);
     if (act.air) {
       shadowFlight(act.air);
     } else {
-      act.across.at = across + 14 * push;
-      act.height.at = height + 96 * push;
+      act.across.at = across + 20 * push ** 2;
+      act.height.at = height + 44 * push;
     }
     trail(dt, -6 * push, 8 * push);
-    const wing = 58 * smooth((t - 0.06) / 0.36);
-    if (perched > 0.5) cue(0.24, 'push', () => [0, 1].forEach((foot) => { kickSnow(foot, 6, true); kickSnow(foot, 6); }));
-    posePerched({ y: 13 * crouch, lean: 3 * crouch, wing });
+    const wing = 64 * smooth((t - 0.14) / 0.4) * (1 - 0.8 * smooth((t - TAKE_OFF) / (2 * FADE)));
+    const settle = smooth((t - 0.2) / (TAKE_OFF - 0.2));
+    if (perched > 0.5) cue(RELEASE - 0.06, 'push', () => [0, 1].forEach((foot) => { kickSnow(foot, 6, true); kickSnow(foot, 6); }));
+    // The legs settle, so they match the drawing that takes over.
+    posePerched({ y: 28 * crouch, lean: 7 * crouch, tail: act.tail.at * (1 - settle), hat: hatSwing() * (1 - settle), wing }, settle);
   }
 
-  /** The last drop onto the branch slows down as the wings brake. */
+  /** The last drop onto the branch follows the same curve as the flight. */
   function landingSpot(t) {
-    const fall = clamp((t - HANDOVER) / (TOUCHDOWN - HANDOVER), 0, 1);
-    return { x: PERCH[0], y: PERCH[1] - 128 * (1 - fall) ** 1.5 };
+    return { x: follow(act.route, t, 1), y: follow(act.route, t, 2) };
   }
 
   function land(t, dt) {
-    cue(HANDOVER, 'arrive', () => {
-      showPerched(true);
-      act.askew = -9;
-      act.hat.at = -6;
+    // The head, tail and hat stopped moving when the flight drawing took over, so they start afresh.
+    cue(HANDOVER, 'arrive', () => Object.assign(act, { head: { at: 0, speed: 0 }, tail: { at: 0, speed: 0 }, hat: { at: 0, speed: 0 } }));
+    cue(HANDOVER + 2 * FADE, 'swap', () => {
+      showPerched(1);
+      art.hide();
     });
-    cue(HANDOVER + FADE, 'swap', () => art.hide());
     cue(TOUCHDOWN, 'grip', () => [0, 1].forEach((foot) => kickSnow(foot, 7)));
     shadowFlight(landingSpot(t));
     const since = t - TOUCHDOWN;
-    const brace = smooth((-since) / 0.25);
-    const fold = 1 - smooth((since - 0.05) / 0.45);
+    // Leaning before the fade is over would show two robins side by side.
+    const blended = t - HANDOVER - 1.5 * FADE;
+    const brace = smooth((-since) / 0.25) * smooth(blended / 0.16);
+    // The legs take the weight first, and only then do the wings fold.
+    const sink = since > 0 ? 54 * Math.sin(4.6 * since) * Math.exp(-3.2 * since) * (1 - smooth((since - 0.4) / 0.35)) : 0;
+    const fold = 1 - smooth((since - 0.26) / 0.45);
+    const reach = 16 * (1 - smooth((t - HANDOVER - 0.12) / (TOUCHDOWN - HANDOVER - 0.16)));
     // A quick shake of the head sets the hat straight again.
-    const shake = pulse(t, TOUCHDOWN + 0.55, TOUCHDOWN + 1.2, 0.16);
-    const fix = smooth((t - TOUCHDOWN - 0.62) / 0.42);
-    trail(dt, 5 * smooth(since / 0.2) * fold, 6 * brace);
+    const shaken = (time) => 6 * pulse(time, TOUCHDOWN + 0.48, TOUCHDOWN + 1.0, 0.14) * wave((time - TOUCHDOWN) * 3.4);
+    const fix = smooth((t - TOUCHDOWN - 0.5) / 0.4);
+    // The pom-pom is loose, so it answers each shake a little later.
+    trail(dt, 5 * smooth(since / 0.2) * fold, 6 * brace, -3.4 * shaken(t - 0.1));
     posePerched({
-      y: 13 * pulse(since, -0.04, 0.5, 0.2),
-      lean: -4 * brace,
+      y: sink,
+      lean: -4 * brace + 0.16 * sink,
       wing: fold * (44 + 13 * wave(t * 5.4)),
-      head: act.head.at + shake * 5.5 * wave((t - TOUCHDOWN) * 3.4),
-      askew: act.askew * (1 - fix) + 3 * Math.sin(Math.PI * clamp((fix - 0.6) / 0.4, 0, 1)),
-      steps: [7 * brace, 7 * brace],
+      head: act.head.at + shaken(t),
+      askew: -9 * smooth(blended / 0.3) * (1 - fix) + 3 * Math.sin(Math.PI * clamp((fix - 0.6) / 0.4, 0, 1)),
+      steps: [reach, reach],
       lifts: [0, 0],
       folds: [-12 * brace, -12 * brace],
       curls: [-24 * brace, -24 * brace],
