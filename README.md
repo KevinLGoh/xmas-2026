@@ -6,7 +6,15 @@ An animated Christmas card, built with plain HTML, CSS and SVG. There is no buil
 - `assets/` holds the paper texture and the favicon
 - `Snowy-owl.dc.html`, `canvas.json` and `_runtime/` are the original design export, which the website does not load
 
-To deploy, open **Settings > Pages** on GitHub, choose **Deploy from a branch**, then pick `main` and `/ (root)`.
+GitHub Pages serves the `gh-pages` branch, which holds only the website files. Edit the site on `main` and commit, then publish it with these commands.
+
+```bash
+git switch gh-pages
+git checkout main -- index.html styles.css .nojekyll assets
+git commit -m "chore: publish website"
+git push
+git switch main
+```
 
 ## Original design export
 
