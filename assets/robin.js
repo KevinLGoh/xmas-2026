@@ -105,10 +105,12 @@
   }
 
   const pointers = new Map();
+  /** Nothing else moves the robin while it is held or flying. */
+  const busy = () => window.robinRig?.owner === 'flight';
 
   /** A mouse or stylus sends moves while it hovers and a finger only while it touches, so one handler suits all three. */
   function stroke(event) {
-    if (calm.matches) return;
+    if (calm.matches || busy()) return;
     const last = pointers.get(event.pointerId);
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     if (!last) return;
@@ -188,7 +190,7 @@
     // Stroking the feathers can end in a click too. Keyboard clicks have no press to compare with.
     const dragged = event.detail > 0 && pressedAt && Math.hypot(event.clientX - pressedAt.x, event.clientY - pressedAt.y) > DRAG_PX;
     pressedAt = null;
-    if (dragged) return;
+    if (dragged || busy()) return;
     // The dblclick event is unreliable on touchscreens, so pairs of clicks are timed here for every kind of pointer.
     const twice = event.timeStamp - lastClick < DOUBLE_MS;
     lastClick = twice ? -Infinity : event.timeStamp;

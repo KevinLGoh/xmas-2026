@@ -9,6 +9,7 @@ body{margin:0;background:#102C23}
 .paper{position:absolute;inset:0;opacity:.68;pointer-events:none;background:url(assets/6acecdbadf619fa444d664b55eea0528.png) 50% 0/calc(var(--w)*.42667)}
 /* An invisible button over the robin, so mouse, touch, stylus and keyboard all reach it. */
 .robin{position:absolute;left:calc(50% - var(--w)*.25);top:calc(var(--horizon) - var(--w)*.7);width:calc(var(--w)*.45);height:calc(var(--w)*.54);padding:0;border:0;border-radius:50%;background:none;cursor:pointer;touch-action:pinch-zoom;-webkit-tap-highlight-color:transparent}
+.robin.held{cursor:grabbing}
 .gear{position:absolute;top:calc(16px + env(safe-area-inset-top));right:calc(16px + env(safe-area-inset-right));width:44px;height:44px;padding:10px;border:1px solid rgba(248,242,229,.45);border-radius:50%;background:rgba(20,45,37,.55);color:#F8F2E5;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .gear[hidden]{display:none}
 .gear svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}

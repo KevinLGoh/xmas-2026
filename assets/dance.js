@@ -2,239 +2,16 @@
   'use strict';
 
   const DEFAULT_BEAT_MS = 430;
-  const NECK = [650, 500];
-  const HAT_FOLD = [556, 262];
-  const TAIL_ROOT = [376, 690];
-  const SHOULDER = [505, 478];
-  const WING_ROOT = [530, 520];
-  const HIPS = [636, 834];
-  const LEG_OFFSET = 12; // The legs are drawn 12 units higher up their own layer than the body is.
-  const MIDDLE = [630, 640];
-  const MIDDLE_OFFSET = 7; // How far apart the leg and body layers sit.
-  // The height of the snow along the branch, every 40 units from x = 480.
-  const GROUND = [900.2, 900.4, 901.6, 898.2, 896, 890, 885.4, 882.7, 880];
-  const FOOT_X = [556, 641];
-  const CUTS = 6;
   const FURROW_SECONDS = 1.1;
+  const SVG = 'http://www.w3.org/2000/svg';
 
+  const { pose, rest, prepare, kickSnow, groundAt, FOOT_X, clamp, smooth } = window.robinRig;
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  const $ = (selector) => document.querySelector(selector);
-  const $$ = (selector) => [...document.querySelectorAll(selector)];
-  const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
-  const smooth = (t) => { const x = clamp(t, 0, 1); return x * x * (3 - 2 * x); };
   /** Rises over the first span of beats, holds, and has faded out by the end. */
   const swell = (t, rise, end, fall) => smooth(t / rise) * smooth((end - t) / fall);
   const wave = (cycles) => Math.sin(2 * Math.PI * cycles);
   const any = (list) => list[Math.floor(Math.random() * list.length)];
-  const button = $('.robin');
-  const card = $('.card');
-  const flurry = $('.flurry');
-  const body = $('.breath > g');
-  const bodyBase = body.getAttribute('transform');
-
-  function turn([x, y], degrees, [cx, cy]) {
-    const angle = degrees * Math.PI / 180;
-    const cos = Math.cos(angle);
-    const sin = Math.sin(angle);
-    return [cx + (x - cx) * cos - (y - cy) * sin, cy + (x - cx) * sin + (y - cy) * cos];
-  }
-
-  /** Splits a path into its absolute points and the text between them. Relative commands follow the point before them. */
-  function readPath(element, cut = false) {
-    const d = element.getAttribute('d');
-    const text = [''];
-    const points = [];
-    for (const [, command, numbers] of (cut ? cutCurves(d) : d).matchAll(/([a-zA-Z])([^a-zA-Z]*)/g)) {
-      text[text.length - 1] += command;
-      if (command !== command.toUpperCase() || command === 'Z') {
-        text[text.length - 1] += numbers;
-        continue;
-      }
-      const values = numbers.match(/-?[\d.]+/g).map(Number);
-      for (let i = 0; i < values.length; i += 2) {
-        points.push([values[i], values[i + 1]]);
-        text.push(' ');
-      }
-    }
-    return { element, d, text, points };
-  }
-
-  /** Cuts each curve into short ones, so shapes that share an edge still share it once they are bent. */
-  function cutCurves(d) {
-    if (/[a-y]/.test(d)) return d;
-    let from;
-    return d.replace(/([MLCQZ])([^A-Z]*)/g, (whole, command, numbers) => {
-      if (command === 'Z') return whole;
-      const values = numbers.match(/-?[\d.]+/g).map(Number);
-      const degree = { M: 1, L: 1, Q: 2, C: 3 }[command];
-      let out = '';
-      for (let i = 0; i < values.length; i += degree * 2) {
-        let rest = [from];
-        for (let k = 0; k < degree; k++) rest.push([values[i + k * 2], values[i + k * 2 + 1]]);
-        from = rest[degree];
-        for (let left = degree > 1 ? CUTS : 1; left > 1; left--) {
-          const near = [];
-          const far = [];
-          for (let row = rest; row.length; row = row.slice(1).map(([x, y], j) => [row[j][0] + (x - row[j][0]) / left, row[j][1] + (y - row[j][1]) / left])) {
-            near.push(row[0]);
-            far.unshift(row[row.length - 1]);
-          }
-          out += command + near.slice(1).join(' ');
-          rest = far;
-        }
-        out += (command === 'M' && i ? 'L' : command) + rest.slice(1).join(' ');
-      }
-      return out;
-    });
-  }
-
-  function writePath({ element, text, points }, move) {
-    let d = text[0];
-    points.forEach((point, i) => {
-      const [x, y] = move(point);
-      d += `${x.toFixed(2)} ${y.toFixed(2)}${text[i + 1]}`;
-    });
-    element.setAttribute('d', d);
-  }
-
-  /** Turns part of a drawing about a pivot. The turn fades out smoothly with the weight, so there is no seam. */
-  function makeBend(elements, pivot, weight) {
-    const large = [];
-    const small = [];
-    for (const element of elements) {
-      const path = readPath(element);
-      const strongest = Math.max(...path.points.map(weight));
-      if (!strongest) continue;
-      const xs = path.points.map(([x]) => x);
-      const ys = path.points.map(([, y]) => y);
-      const size = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
-      // A single small feather can turn whole, which is much cheaper than rewriting its outline.
-      if (size < 50 && !element.hasAttribute('transform')) small.push({ element, weight: weight(path.points[0]) });
-      else large.push(readPath(element, true));
-    }
-    return (degrees) => {
-      for (const path of large) {
-        if (degrees) writePath(path, (point) => turn(point, degrees * weight(point), pivot));
-        else path.element.setAttribute('d', path.d);
-      }
-      for (const item of small) {
-        if (degrees) item.element.setAttribute('transform', `rotate(${(degrees * item.weight).toFixed(3)} ${pivot})`);
-        else item.element.removeAttribute('transform');
-      }
-    };
-  }
-
-  const headWeight = ([, y]) => smooth((530 - y) / 110);
-  const hatWeight = ([x]) => smooth((548 - x) / 50);
-
-  let rig;
-
-  /** The robin's other wing. It only shows behind the back while the wings are spread. */
-  function makeFarWing() {
-    const far = $('.wing-place').cloneNode(true);
-    far.removeAttribute('class');
-    const shade = $('#wing path').cloneNode();
-    shade.setAttribute('fill', '#1E120C');
-    shade.setAttribute('opacity', '.38');
-    far.firstElementChild.append(shade);
-    far.setAttribute('display', 'none');
-    $('.tail-place').after(far);
-    return far;
-  }
-
-  /** Reading every path takes a moment, so it waits until the first dance. */
-  function makeRig() {
-    const shank = (left) => $$('.shanks path').map(readPath).filter(({ points }) => (points[0][0] < 640) === left);
-    const leg = (side, hip, joint, foot) => ({ hip, joint, foot, paths: shank(side === 'left'), feet: $$(`.foot-${side}`).map((element) => ({ element, base: element.getAttribute('transform') })) });
-    return {
-      bendNeck: makeBend($$('#robin path, #breast path, .plumage path, .hat-shadow path, .beak > path'), NECK, headWeight),
-      bendHat: makeBend($$('#crown path, .crown path'), HAT_FOLD, hatWeight),
-      head: $$('.beak-parts, .eye, .hat'),
-      pom: $('.pom'),
-      wing: $('.wing-place'),
-      farWing: makeFarWing(),
-      wingShadow: $('.wing-shadow'),
-      tail: $('.tail-place'),
-      thighs: $('.thighs'),
-      legLayers: $$('.foot-left').map(({ parentNode }) => ({ element: parentNode, base: parentNode.getAttribute('transform') })),
-      legs: [leg('left', [596, 850], [586, 876], [590, 912]), leg('right', [676, 844], [669, 869], [675, 905])],
-    };
-  }
-
-  /** The foot stays where it is told, the hip follows the body, and the joint between them folds backwards. */
-  function poseLeg({ hip, joint, foot, paths, feet }, { x, y, lean }, step, lift, fold) {
-    const turned = turn(hip, lean, [HIPS[0], HIPS[1] + LEG_OFFSET]);
-    const top = [turned[0] + x, turned[1] + y];
-    const end = [foot[0] + step, foot[1] - lift];
-    const upper = Math.hypot(joint[0] - hip[0], joint[1] - hip[1]);
-    const lower = Math.hypot(foot[0] - joint[0], foot[1] - joint[1]);
-    const reach = Math.hypot(end[0] - top[0], end[1] - top[1]);
-    const span = Math.min(reach, upper + lower);
-    const along = (upper ** 2 - lower ** 2 + span ** 2) / (2 * span);
-    const out = Math.sqrt(Math.max(0, upper ** 2 - along ** 2));
-    const [ux, uy] = [(end[0] - top[0]) / reach, (end[1] - top[1]) / reach];
-    const knee = [top[0] + ux * along - uy * out, top[1] + uy * along + ux * out];
-    const bend = (a, b, c, d) => (Math.atan2(d[1] - c[1], d[0] - c[0]) - Math.atan2(b[1] - a[1], b[0] - a[0])) * 180 / Math.PI;
-    const upperTurn = bend(hip, joint, top, knee);
-    const lowerTurn = bend(joint, foot, knee, end);
-    for (const path of paths) {
-      writePath(path, (point) => {
-        const a = turn(point, upperTurn, hip);
-        const b = turn(point, lowerTurn, foot);
-        const down = smooth((point[1] - joint[1] + 9) / 18);
-        return [
-          (a[0] + top[0] - hip[0]) * (1 - down) + (b[0] + end[0] - foot[0]) * down,
-          (a[1] + top[1] - hip[1]) * (1 - down) + (b[1] + end[1] - foot[1]) * down,
-        ];
-      });
-    }
-    for (const { element, base } of feet) {
-      element.setAttribute('transform', step || lift || fold ? `translate(${step.toFixed(2)} ${(-lift).toFixed(2)}) ${base} rotate(${fold.toFixed(2)})` : base);
-    }
-  }
-
-  function groundAt(x) {
-    const place = clamp((x - 480) / 40, 0, GROUND.length - 1.001);
-    const i = Math.floor(place);
-    return GROUND[i] + (GROUND[i + 1] - GROUND[i]) * (place - i);
-  }
-
-  /** How much higher or lower the branch is once a foot has moved along it. */
-  const climb = (i, along) => groundAt(FOOT_X[i] + along) - groundAt(FOOT_X[i]);
-
-  function pose({ x, y: bob, lean, head, tail, hat, lifts, wing = 0, height = 0, spin = 0, tuck = 0, fold = 0, steps = [0, 0] }) {
-    const y = bob + (climb(0, x) + climb(1, x)) / 2;
-    const fly = (offset) => (height || spin % 360 ? `translate(0 ${(-height).toFixed(2)}) rotate(${spin.toFixed(2)} ${MIDDLE[0]} ${MIDDLE[1] + offset})` : '');
-    for (const { element, base } of rig.legLayers) element.setAttribute('transform', `${base} ${fly(MIDDLE_OFFSET)}`);
-    body.setAttribute('transform', `${bodyBase} ${fly(0)} translate(${x.toFixed(2)} ${y.toFixed(2)}) rotate(${lean.toFixed(3)} ${HIPS})`);
-    rig.thighs.setAttribute('transform', `translate(${x.toFixed(2)} ${y.toFixed(2)}) rotate(${lean.toFixed(3)} ${HIPS[0]} ${HIPS[1] + LEG_OFFSET})`);
-    rig.legs.forEach((leg, i) => poseLeg(leg, { x, y, lean }, steps[i], lifts[i] + tuck - climb(i, steps[i]), fold));
-    rig.bendNeck(head);
-    for (const element of rig.head) element.setAttribute('transform', `rotate(${head.toFixed(3)} ${NECK})`);
-    const [sx, sy] = turn(SHOULDER, head * headWeight(SHOULDER), NECK);
-    const follow = `translate(${(sx - SHOULDER[0]).toFixed(2)} ${(sy - SHOULDER[1]).toFixed(2)})`;
-    rig.wing.setAttribute('transform', `${follow} rotate(${wing.toFixed(2)} ${WING_ROOT})`);
-    rig.wingShadow.style.opacity = clamp(1 - wing / 15, 0, 1);
-    rig.farWing.setAttribute('display', wing > 1 ? 'inline' : 'none');
-    rig.farWing.setAttribute('transform', `${follow} translate(30 0) rotate(${(wing * 1.5).toFixed(2)} ${WING_ROOT})`);
-    rig.tail.setAttribute('transform', `rotate(${tail.toFixed(3)} ${TAIL_ROOT})`);
-    rig.bendHat(hat);
-    rig.pom.setAttribute('transform', `rotate(${hat.toFixed(3)} ${HAT_FOLD})`);
-  }
-
-  function rest() {
-    body.setAttribute('transform', bodyBase);
-    for (const element of [rig.thighs, rig.wing, rig.tail, rig.pom, ...rig.head]) element.removeAttribute('transform');
-    rig.farWing.setAttribute('display', 'none');
-    rig.wingShadow.style.opacity = '';
-    for (const { element, base } of rig.legLayers) element.setAttribute('transform', base);
-    rig.bendNeck(0);
-    rig.bendHat(0);
-    for (const { paths, feet } of rig.legs) {
-      for (const { element, d } of paths) element.setAttribute('d', d);
-      for (const { element, base } of feet) element.setAttribute('transform', base);
-    }
-  }
+  const button = document.querySelector('.robin');
 
   const crouch = (t) => swell(t, 0.75, 1, 0.22);
   const impact = (t) => (t > 0 ? smooth(t / 0.25) * (1 - smooth((t - 0.25) / 1.1)) : 0);
@@ -484,7 +261,6 @@
     return sum;
   }
 
-  const SVG = 'http://www.w3.org/2000/svg';
 
   /** The furrows that sliding feet leave in the snow, and the little bank pushed up behind them. They fill in again after the dance. */
   function makeTracks() {
@@ -507,7 +283,7 @@
     }
     const bank = make(group, 'path', { fill: '#F7F5EE' });
     const depth = (x) => groundAt(x) + 0.9 * Math.sin(x * 0.11) + 0.5 * Math.sin(x * 0.23);
-    rig.legLayers[1].element.before(group);
+    prepare().legLayers[1].element.before(group);
 
     function draw({ low, high, age, lines }) {
       const length = high - low;
@@ -559,38 +335,10 @@
     };
   }
 
-  /** A few flecks hop up from the snow around the foot, then fall past the branch. Sprayed ones fly higher, behind the heel. */
-  function kickSnow({ feet }, count, sprayed = false) {
-    const matrix = feet[feet.length - 1].element.getScreenCTM();
-    const box = card.getBoundingClientRect();
-    const unit = Math.hypot(matrix.a, matrix.b);
-    for (let i = 0; i < count; i++) {
-      const side = i % 2 && !sprayed ? 1 : -1;
-      const from = new DOMPoint(side * (sprayed ? 14 + Math.random() * 14 : 8 + Math.random() * 16), 1 + Math.random() * 3).matrixTransform(matrix);
-      const size = (sprayed ? 6 + Math.random() * 6 : 4 + Math.random() * 5) * unit;
-      const flake = document.createElement('i');
-      flake.style.cssText = `left:${from.x - box.left - size / 2}px;top:${from.y - box.top - size / 2}px;width:${size}px;height:${size * 0.85}px`;
-      const speed = side * (sprayed ? 40 + Math.random() * 90 : 25 + Math.random() * 45) * unit;
-      const hop = (sprayed ? 110 + Math.random() * 90 : 70 + Math.random() * 60) * unit;
-      const seconds = 0.9 + Math.random() * 0.4;
-      const frames = Array.from({ length: 13 }, (_, step) => {
-        const t = (step / 12) * seconds;
-        return {
-          transform: `translate(${(speed * t).toFixed(2)}px, ${(-hop * t + 190 * unit * t * t).toFixed(2)}px)`,
-          opacity: step < 7 ? 1 : (12 - step) / 5,
-        };
-      });
-      flurry.append(flake);
-      flake.animate(frames, { duration: seconds * 1000 }).finished.finally(() => flake.remove());
-    }
-  }
-
-  let dancing = false;
-
   function dance() {
-    if (dancing || calm.matches) return;
-    dancing = true;
-    rig ||= makeRig();
+    if (window.robinRig.owner || calm.matches) return;
+    window.robinRig.owner = 'dance';
+    prepare();
     const wait = window.carol?.msToNextBeat() ?? 0;
     const beatMs = window.carol?.beatMs ?? DEFAULT_BEAT_MS;
     const start = performance.now() + wait;
@@ -621,13 +369,13 @@
 
       while (cues.length && beat >= cues[0][0]) {
         const [, cue, feet] = cues.shift();
-        if (feet) feet.forEach((foot) => kickSnow(rig.legs[foot], cue === 'spray' ? 4 : 5, cue === 'spray'));
+        if (feet) feet.forEach((foot) => kickSnow(foot, cue === 'spray' ? 4 : 5, cue === 'spray'));
         else button.dispatchEvent(new Event(cue));
       }
       if (beat >= routine.beats && Math.abs(hat) < 0.1 && Math.abs(tip.speed) < 1) {
         tracks?.fill();
         rest();
-        dancing = false;
+        window.robinRig.owner = null;
         return;
       }
       pose({ ...moves, hat });
