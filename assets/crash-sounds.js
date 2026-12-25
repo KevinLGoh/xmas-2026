@@ -1,13 +1,14 @@
-/** Gentle cartoon sounds for the robin's collision. They follow the switch that mutes the robin. */
+/** Gentle cartoon sounds for the robin's collision. They follow the switch for sound effects, and the tune among them follows the one for music. */
 (() => {
   'use strict';
 
-  const mute = document.querySelector('#mute-chirp');
+  const switches = { effects: document.querySelector('#mute-chirp'), tune: document.querySelector('#mute-music') };
   const Live = window.AudioContext || window.webkitAudioContext;
   const JINGLE = [4186, 5274, 6645, 7902];
   const between = (a, b) => a + Math.random() * (b - a);
 
   let live;
+  let outputs;
   let output;
   let noise;
 
@@ -15,9 +16,12 @@
     if (!Live) return;
     if (!live) {
       live = new Live();
-      output = live.createGain();
-      output.gain.value = mute.checked ? 0 : 1;
-      output.connect(live.destination);
+      outputs = Object.fromEntries(Object.entries(switches).map(([name, mute]) => {
+        const gain = live.createGain();
+        gain.gain.value = mute.checked ? 0 : 1;
+        gain.connect(live.destination);
+        return [name, gain];
+      }));
       noise = live.createBuffer(1, live.sampleRate * 2, live.sampleRate);
       const data = noise.getChannelData(0);
       for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
@@ -25,7 +29,9 @@
     if (live.state !== 'running') live.resume().catch(() => {});
   }
 
-  mute.addEventListener('change', () => { if (live) output.gain.setTargetAtTime(mute.checked ? 0 : 1, live.currentTime, 0.03); });
+  for (const [name, mute] of Object.entries(switches)) {
+    mute.addEventListener('change', () => { if (live) outputs[name].gain.setTargetAtTime(mute.checked ? 0 : 1, live.currentTime, 0.03); });
+  }
 
   /** A volume that follows a list of [seconds, level]. */
   function envelope(at, points) {
@@ -114,7 +120,9 @@
     /** Browsers only start sound from a press or a release, so this has to be called from one. */
     wake,
     play(name, seconds) {
-      if (live?.state === 'running') SOUNDS[name](live.currentTime + 0.02, seconds);
+      if (live?.state !== 'running') return;
+      output = outputs[name === 'flourish' ? 'tune' : 'effects'];
+      SOUNDS[name](live.currentTime + 0.02, seconds);
     },
   };
 })();
