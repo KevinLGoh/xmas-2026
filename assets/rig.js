@@ -151,12 +151,48 @@
       farWing: makeFarWing(),
       wingShadow: $('.wing-shadow'),
       tail: $('.tail-place'),
+      tailFeathers: $$('.tail > g').map((element) => ({ element, base: element.getAttribute('transform').match(/^translate\([^)]*\) rotate\([^)]*\)/)[0] })),
+      fan: 0,
       curls: [0, 0],
       thighs: $('.thighs'),
       toeShadows: $$('.foot-left ellipse[fill="#33302E"], .foot-right ellipse[fill="#33302E"]'),
       legLayers: $$('.foot-left').map(({ parentNode }) => ({ element: parentNode, base: parentNode.getAttribute('transform') })),
       legs: [leg('left', [596, 850], [586, 876], [590, 912]), leg('right', [676, 844], [669, 869], [675, 905])],
     };
+  }
+
+  /** Hides whatever part of the legs is pulled up into the belly, so tucked feet do not show in front of it. */
+  function makeTuck() {
+    const make = (name, parent) => parent.appendChild(document.createElementNS('http://www.w3.org/2000/svg', name));
+    const clip = make('clipPath', $('#robin').parentNode);
+    clip.id = 'below-belly';
+    const outline = make('path', clip);
+    outline.setAttribute('clip-rule', 'evenodd');
+    outline.setAttribute('d', `M-3000 -3000H5000V4000H-3000Z${$('#robin path').getAttribute('d')}`);
+    const layers = rig.legLayers.map(({ element }) => {
+      const layer = make('g', element);
+      layer.append(...[...element.children].filter((child) => child !== layer && child.querySelector('.thighs') === null));
+      element.prepend(layer);
+      return layer;
+    });
+    return { outline, layers };
+  }
+
+  function tuckLegs(tucked, move) {
+    if (tucked === false && rig.tuck === undefined) return;
+    rig.tuck ??= makeTuck();
+    for (const layer of rig.tuck.layers) {
+      if (tucked) layer.setAttribute('clip-path', 'url(#below-belly)');
+      else layer.removeAttribute('clip-path');
+    }
+    if (tucked) rig.tuck.outline.setAttribute('transform', `translate(0 ${MIDDLE_OFFSET}) ${move}`);
+  }
+
+  /** Opens the tail by turning each feather about its own root, the outer ones most. */
+  function fanTail(degrees) {
+    if (degrees === rig.fan) return;
+    rig.fan = degrees;
+    rig.tailFeathers.forEach(({ element, base }, i) => element.setAttribute('transform', degrees ? `${base} rotate(${((i - 2) / 2 * degrees).toFixed(2)})` : base));
   }
 
   /** The foot stays where it is told, the hip follows the body, and the joint between them folds backwards. */
@@ -200,11 +236,14 @@
   /** How much higher or lower the branch is once a foot has moved along it. */
   const climb = (i, along) => groundAt(FOOT_X[i] + along) - groundAt(FOOT_X[i]);
 
-  function pose({ x, y: bob, lean, head, tail, hat, lifts, wing = 0, across = 0, height = 0, spin = 0, tuck = 0, fold = 0, folds = [fold, fold], curls = [0, 0], askew = 0, steps = [0, 0] }) {
+  function pose({ x, y: bob, lean, head, tail, hat, lifts, wing = 0, across = 0, height = 0, spin = 0, tuck = 0, fold = 0, folds = [fold, fold], curls = [0, 0], askew = 0, steps = [0, 0], tucked = false, fan = 0 }) {
     const y = bob + (climb(0, x) + climb(1, x)) / 2;
     const fly = (offset) => (across || height || spin % 360 ? `translate(${across.toFixed(2)} ${(-height).toFixed(2)}) rotate(${spin.toFixed(2)} ${MIDDLE[0]} ${MIDDLE[1] + offset})` : '');
     for (const { element, base } of rig.legLayers) element.setAttribute('transform', `${base} ${fly(MIDDLE_OFFSET)}`);
-    body.setAttribute('transform', `${bodyBase} ${fly(0)} translate(${x.toFixed(2)} ${y.toFixed(2)}) rotate(${lean.toFixed(3)} ${HIPS})`);
+    const settled = `translate(${x.toFixed(2)} ${y.toFixed(2)}) rotate(${lean.toFixed(3)} ${HIPS})`;
+    body.setAttribute('transform', `${bodyBase} ${fly(0)} ${settled}`);
+    tuckLegs(tucked, settled);
+    fanTail(fan);
     rig.thighs.setAttribute('transform', `translate(${x.toFixed(2)} ${y.toFixed(2)}) rotate(${lean.toFixed(3)} ${HIPS[0]} ${HIPS[1] + LEG_OFFSET})`);
     rig.legs.forEach((leg, i) => poseLeg(leg, { x, y, lean }, steps[i], lifts[i] + tuck - climb(i, steps[i]), folds[i]));
     rig.legs.forEach(({ feet: [back, front] }, i) => {
@@ -232,6 +271,8 @@
     body.setAttribute('transform', bodyBase);
     for (const element of [rig.thighs, rig.wing, rig.tail, rig.pom, ...rig.head]) element.removeAttribute('transform');
     rig.farWing.setAttribute('display', 'none');
+    tuckLegs(false);
+    fanTail(0);
     rig.wingShadow.style.opacity = '';
     for (const shadow of rig.toeShadows) shadow.style.opacity = '';
     rig.curls = [0, 0];

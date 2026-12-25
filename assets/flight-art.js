@@ -249,13 +249,14 @@
     return { name, stops, key: '' };
   }
 
-  function tint(palette, under, dim, haze, dusk) {
-    const key = `${under}${dim}${haze.toFixed(2)}${dusk.toFixed(2)}`;
+  /** Under runs from 0 for the top of a wing to 1 for its underside. */
+  function tint(palette, under, dim, haze, dusk, bright = 1.06) {
+    const key = `${under} ${dim} ${bright.toFixed(2)}${haze.toFixed(2)}${dusk.toFixed(2)}`;
     if (key === palette.key) return;
     palette.key = key;
     const target = HAZE.map((value, i) => mix(value, SILHOUETTE[i], dusk));
     for (const { element, colour } of palette.stops) {
-      const face = colour.map((value, i) => (under ? mix(value, UNDERSIDE[i], 0.24) * 1.04 : value * 1.06) * dim);
+      const face = colour.map((value, i) => mix(value * bright, mix(value, UNDERSIDE[i], 0.24) * 1.04, under) * dim);
       element.setAttribute('stop-color', shade(face, target, haze));
     }
   }
@@ -306,15 +307,35 @@
     return { list, wrist, tip };
   }
 
+  /** Where each feather of an open wing lies once the wing is folded, taken from the feathers of the perched robin. */
+  function restingPlaces(quills) {
+    const [, x, y, turn] = quills[0].parentNode.getAttribute('transform').match(/translate\((\S+) (\S+)\) rotate\((\S+)\)/).map(Number);
+    const spots = quills.map((quill) => {
+      const [, qx, qy, angle] = quill.getAttribute('transform').match(/translate\((\S+) (\S+)\) rotate\((\S+)\)/).map(Number);
+      const [s, c] = [sine(turn), cosine(turn)];
+      return { across: qx, root: [x + qx * c - qy * s - MIDDLE[0], y + qx * s + qy * c - MIDDLE[1]], angle: turn + angle, length: feather(quill, 0, '').length };
+    });
+    const outerFirst = (list) => [...list].sort((a, b) => b.across - a.across);
+    const long = outerFirst(spots.slice(0, 8));
+    const short = spots.slice(8);
+    let used = 0;
+    return [[long, 9], [long, 9], ...[12, 12, 11, 11, 5].map((count) => {
+      const from = Math.floor(used * short.length / 51);
+      used += count;
+      return [outerFirst(short.slice(from, Math.floor(used * short.length / 51))), count];
+    })].flatMap(([row, count]) => Array.from({ length: count }, (_, i) => row[Math.min(row.length - 1, Math.floor(i * row.length / count))]));
+  }
+
   function makeWing(defs, parent, name) {
     const quills = $$('.wing > g > g > g');
+    const resting = restingPlaces(quills);
     const palettes = ['arm', 'hand'].map((half) => makePalette(defs, `${name}-${half}`));
     const feathers = wingFeathers(1).list.map(([hand, tone, , , , length], i) => {
       const pool = length > 115 ? quills.slice(0, 8) : length > 70 ? quills.slice(8, 21) : quills.slice(21);
       return feather(pool[i % pool.length], tone, palettes[Number(hand)].name, i < 18 ? VANE : undefined);
     });
     const group = add(parent, feathers.map(({ markup }) => `<g>${markup}</g>`).join(''));
-    const items = [...group.children].map((element, i) => ({ element, length: feathers[i].length }));
+    const items = [...group.children].map((element, i) => ({ element, length: feathers[i].length, resting: resting[i] }));
     // The bone of the wing gives it a smooth front edge under the smallest feathers.
     const bone = add(group, `<path fill="none" stroke="url(#fly-${name}-arm-${TONES[8]})" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>`, items[items.length - 16].element);
     // A soft web behind the long feathers closes the gaps between their tips.
@@ -341,11 +362,12 @@
     const tail = [0, 4, 1, 3, 2].map((i) => ({ ...feather(tailFeathers[i], [1, 2, 4, 3, 5][i], 'tail'), spot: (i - 2) / 2 }));
     parts.tail = { group: add(root, tail.map(({ markup }) => `<g>${markup}</g>`).join('')), palettes: [tailPalette] };
     parts.tail.items = [...parts.tail.group.children].map((element, i) => ({ element, ...tail[i] }));
-    parts.legs = { group: add(root) };
+    parts.legs = { group: add(root), standing: null, curled: null };
+    parts.legs.standing = add(parts.legs.group);
     for (const { parentNode } of $$('.foot-left')) {
       const clone = copy(parentNode);
       $$('ellipse', clone).forEach((element) => element.remove());
-      parts.legs.group.append(clone);
+      parts.legs.standing.append(clone);
     }
     parts.side = makeSide(defs);
     parts.rear = makeEnd(false);
@@ -403,11 +425,11 @@
     return { cy, sy, cp, sp, forward, place, depth, facing };
   }
 
-  /** Lays a feather on a flat surface, given what a step sideways and a step forwards on that surface look like on screen. Folding turns it towards its closed length instead. */
-  const lay = (element, [ox, oy], [ax, ay], [bx, by], angle, long, wide, [lx, ly] = [0, 0], fold = 0) => {
+  /** Lays a feather on a flat surface, given what a step sideways and a step forwards on that surface look like on screen. Folding turns it towards its resting place instead. */
+  const lay = (element, [ox, oy], [ax, ay], [bx, by], angle, long, wide, resting = null, fold = 0) => {
     const [s, c] = [sine(angle), cosine(angle)];
-    const thin = 1.1 / Math.max(0.01, Math.hypot(lx, ly));
-    element.setAttribute('transform', `matrix(${[mix((ax * c + bx * s) * wide, ly * thin, fold), mix((ay * c + by * s) * wide, -lx * thin, fold), mix((ax * s - bx * c) * long, lx, fold), mix((ay * s - by * c) * long, ly, fold), ox, oy].map((value) => value.toFixed(4)).join(' ')})`);
+    const [rs, rc] = resting ? [sine(resting.angle), cosine(resting.angle)] : [0, 0];
+    element.setAttribute('transform', `matrix(${[mix((ax * c + bx * s) * wide, rc, fold), mix((ay * c + by * s) * wide, rs, fold), mix((ax * s - bx * c) * long, -rs * resting?.scale || 0, fold), mix((ay * s - by * c) * long, rc * resting?.scale || 0, fold), ox, oy].map((value) => value.toFixed(4)).join(' ')})`);
   };
 
   /** Fold runs from 0 for an open wing to 1 for one that lies along the flank. */
@@ -451,30 +473,36 @@
       const step = outAt(i * 10 + 5);
       line.push([line[i][0] + step[0] * 10, line[i][1] + step[1] * 10]);
     }
+    // The shoulder tucks in first, then the elbow and the wrist, and the outer feathers follow.
+    const foldAt = (along) => smooth(1.3 * fold - 0.3 * clamp(along / 160, 0, 1));
     const inDrop = (wide, long) => [FOLDED.corner[0] + FOLDED.along[1] * wide + FOLDED.along[0] * long, FOLDED.corner[1] - FOLDED.along[0] * wide + FOLDED.along[1] * long];
     const tucked = (along, back) => inDrop(8 + along * 1.85, 12 - back * 0.4);
-    const at = (along, back) => {
+    const reach = (along, back) => {
       const i = clamp(Math.floor(along / 10), 0, 25);
       const forwards = forwardsAt(along);
-      const inside = tucked(along, back);
-      return [0, 1].map((k) => mix(mix(line[i][k], line[i + 1][k], along / 10 - i) + forwards[k] * back, inside[k], fold));
+      return [0, 1].map((k) => mix(line[i][k], line[i + 1][k], along / 10 - i) + forwards[k] * back);
     };
-    /** In a folded wing every feather points at the tip of the drop shape. */
-    const closed = list.map(([, , along, back, , size], i) => {
+    const at = (along, back) => {
+      const inside = tucked(along, back);
+      return reach(along, back).map((value, k) => mix(value, inside[k], foldAt(along)));
+    };
+    /** In a folded wing the web narrows to the tip of the drop shape. */
+    const closed = list.slice(0, 18).map(([, , along, back], i) => {
       const [root, end] = [tucked(along, back), inDrop(7, FOLDED.length)];
-      const reach = Math.hypot(end[0] - root[0], end[1] - root[1]);
-      const long = i < 9 ? reach * mix(0.9, 0.99, i / 8) : i < 18 ? reach * mix(0.92, 0.74, (i - 9) / 8) : Math.min(size * 1.25, reach * 0.8);
-      return [0, 1].map((k) => (end[k] - root[k]) / reach * long);
+      const part = i < 9 ? mix(0.9, 0.99, i / 8) : mix(0.92, 0.74, (i - 9) / 8);
+      return [0, 1].map((k) => (end[k] - root[k]) * part);
     });
-    items.forEach(({ element, length }, i) => {
+    items.forEach(({ element, length, resting }, i) => {
       const [, , along, back, angle, size, wide] = list[i];
-      lay(element, at(along, back), outAt(along), forwardsAt(along), angle, size / length, wide, closed[i].map((value) => value / length), fold);
+      const [open, tucking] = [reach(along, back), foldAt(along)];
+      const root = open.map((value, k) => mix(value, resting.root[k], tucking));
+      lay(element, root, outAt(along), forwardsAt(along), angle, size / length, wide, { angle: resting.angle, scale: resting.length / length }, tucking);
     });
     // It stops short of the outermost ones, so only the tip of the wing shows separate feathers.
     const ends = list.slice(0, 18).map(([, , along, back, angle, size], i) => {
       const [root, out, forwards] = [at(along, back), outAt(along), forwardsAt(along)];
       const long = size * mix(0.7, 0.98, smooth(i / 6));
-      return [0, 1].map((k) => root[k] + mix((out[k] * sine(angle) - forwards[k] * cosine(angle)) * long, closed[i][k] * 0.95, fold));
+      return [0, 1].map((k) => root[k] + mix((out[k] * sine(angle) - forwards[k] * cosine(angle)) * long, closed[i][k] * 0.95, foldAt(along)));
     });
     const show = (point) => point.map((value) => value.toFixed(1)).join(' ');
     const edge = ends.slice(1).map((end, i) => `Q${show(ends[i])} ${show(end.map((value, k) => (value + ends[i][k]) / 2))}`).join('');
@@ -486,17 +514,19 @@
     const shadow = dusk * (depth(0, 0, sign) > 0.35 ? 0.7 : 1);
     palettes.forEach((palette, i) => {
       const [angle, turn] = [wrist[0] * 0.5, wrist[0] + 40].map((along) => [angleAt(along), twistAt(along)])[i];
-      tint(palette, fold < 0.5 && facing(-sine(turn), cosine(turn) * cosine(angle), -sign * cosine(turn) * sine(angle)) < 0, dim, haze, shadow);
+      const above = facing(-sine(turn), cosine(turn) * cosine(angle), -sign * cosine(turn) * sine(angle));
+      const under = Math.round(8 * smooth(0.5 - above / 0.3) * (1 - smooth(fold * 2))) / 8;
+      tint(palette, under, dim, haze, shadow, mix(1.06, 1, fold));
     });
   }
 
   /**
    * Draws the robin at one moment. Yaw is 0 facing right, 90 facing away, 180 facing left and 270 facing the viewer.
-   * Pitch is the slope of the back.
+   * Pitch is the slope of the back. Lean tips the whole drawing about the hips, as the perched one does.
    * Flap, fore and hand raise the wing in degrees at the shoulder, elbow and wrist. Flex sweeps the hand back from the wrist, twist tips the front edge up, and spread opens it from 0 to 1.
-   * Stride swings the legs, backwards when it is positive. Haze runs from 0 to 1 with distance, and dusk darkens it further.
+   * Curled lowers the curled-up feet out of the belly feathers. Stride swings the legs, backwards when it is positive. Haze runs from 0 to 1 with distance, and dusk darkens it further.
    */
-  function draw({ x, y, scale, yaw, pitch, nod = 0, roll = 0, flap, fore = flap, hand, spread, twist = 0, flex = 0, fan = 0, legs = 0, stride = 0, swing = 0, haze = 0, dusk = 0 }) {
+  function draw({ x, y, scale, yaw, pitch, lean = 0, nod = 0, roll = 0, flap, fore = flap, hand, spread, twist = 0, flex = 0, fan = 0, legs = 0, curled = 0, stride = 0, swing = 0, haze = 0, dusk = 0 }) {
     const { parts, root, overlay } = stage;
     haze *= mix(0.93, 1, dusk);
     const seen = view(yaw, pitch, roll, dusk);
@@ -504,7 +534,7 @@
     // The head and body are placed as if level, then turned together, so a bank never twists or slants them.
     const level = view(yaw, pitch, 0, dusk).place;
     const bank = `rotate(${(roll * sy).toFixed(2)})`;
-    root.setAttribute('transform', `translate(${x.toFixed(2)} ${y.toFixed(2)}) scale(${scale.toFixed(4)})`);
+    root.setAttribute('transform', `translate(${x.toFixed(2)} ${y.toFixed(2)}) scale(${scale.toFixed(4)}) rotate(${lean.toFixed(3)} ${HIPS.map((value, i) => value - MIDDLE[i])})`);
 
     for (const [name, sign] of [['left', -1], ['right', 1]]) drawWing(parts[name], sign, seen, { flap, fore, hand, spread, twist, flex, roll, fold: 0 }, haze, dusk);
 
@@ -531,13 +561,17 @@
     for (const { element, spot: at } of parts.tail.items) {
       lay(element, [0, 1].map((i) => tailRoot[i] + across[i] * at * 14), across, along, at * (4 + 31 * fan), 1.04 - Math.abs(at) * 0.05, mix(0.88, 1.15, smooth(fan / 0.8)));
     }
-    tint(parts.tail.palettes[0], false, 1, haze, dusk);
+    tint(parts.tail.palettes[0], 0, 1, haze, dusk);
 
-    const showLegs = legs > 0.02;
+    const showLegs = legs > 0.02 || curled > 0;
     parts.legs.group.style.display = showLegs ? '' : 'none';
     if (showLegs) {
       const [hx, hy] = posture({ pitch, nod }).body(HIPS);
       const width = cy < 0 ? -1 : 1;
+      parts.legs.standing.style.display = curled ? 'none' : '';
+      parts.legs.curled.style.display = curled ? '' : 'none';
+      parts.legs.curled.setAttribute('transform', `translate(0 ${(-80 * (1 - curled)).toFixed(2)})`);
+      if (curled) legs = 1;
       parts.legs.group.style.opacity = smooth(legs * 3);
       parts.legs.group.setAttribute('transform', `${bank} scale(${(width * Math.hypot(cy, 0.7 * sy)).toFixed(3)} 1) translate(${(hx - MIDDLE[0] + 40 * (1 - legs)).toFixed(2)} ${(hy - MIDDLE[1] - 40 - 90 * (1 - legs)).toFixed(2)}) rotate(${(64 * (1 - legs) + stride).toFixed(2)}) scale(1 ${(mix(0.5, 1, legs) * (1 + Math.abs(stride) / 200)).toFixed(3)}) translate(${34 - HIPS[0]} ${31 - HIPS[1]})`);
     }
@@ -619,12 +653,24 @@
     /** The copies are taken while the robin sits still, so this has to run before anything moves it. */
     prepare() { stage ||= makeStage(); },
     show() { stage.root.style.display = ''; },
+    /** Copies the legs of the perched drawing as they are at this moment, for the last part of the flight. */
+    curlLegs(layers) {
+      const { legs } = stage.parts;
+      if (legs.curled) return;
+      legs.curled = add(legs.group);
+      for (const { element, base } of layers) {
+        const clone = copy(element);
+        clone.setAttribute('transform', base);
+        $$('ellipse', clone).forEach((shadow) => shadow.remove());
+        legs.curled.append(clone);
+      }
+    },
     /** Opens the wings of the perched drawing. */
-    openPerched(wings, opacity) {
+    openPerched(wings, opacity, farWings = wings) {
       for (const { wing, sign } of stage.perched) {
         wing.group.style.display = opacity > 0 ? '' : 'none';
         wing.group.style.opacity = opacity;
-        if (opacity > 0) drawWing(wing, sign, view(0, REST, 0, 0), { ...wings, roll: 0 }, 0, 0);
+        if (opacity > 0) drawWing(wing, sign, view(0, REST, 0, 0), { ...(sign > 0 ? wings : farWings), roll: 0 }, 0, 0);
       }
     },
     fade(opacity) { stage.root.style.opacity = opacity; },
