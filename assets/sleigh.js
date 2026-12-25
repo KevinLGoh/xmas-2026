@@ -12,6 +12,7 @@
   const NOSE = [190, -30]; // The nose of the leading reindeer, measured from the sleigh.
   const REACH = 19; // From the middle of the distant robin to its beak.
   const TREETOPS = 780;
+  const CENTRE = 600; // Straight below the moon.
 
   const DEER = `<path d="M-24 -6C-20 -13 8 -13 20 -10C26 -16 28 -26 31 -33C34 -38 40 -38 44 -33L52 -29C53 -26 50 -24 46 -25L40 -24C38 -14 34 -2 24 4C10 8 -14 8 -22 3C-27 0 -27 -4 -24 -6ZM-22 -7L-32 -12L-27 -3Z"/>
     <path d="M35 -36C31 -44 32 -51 27 -58M32 -45L24 -49M31 -52L36 -58M39 -36C39 -46 44 -50 43 -58M41 -47L48 -52" class="line" stroke-width="2.6"/>
@@ -83,7 +84,7 @@
     const [reins, ...bodies] = harness.children;
     const legs = bodies.slice(1).map((deer) => [...deer.querySelectorAll('g > path')].filter((path) => path.parentNode !== deer));
     const loose = LOOSE.map(({ markup }) => add(markup, team));
-    const puffs = Array.from({ length: 13 }, (_, i) => ({ element: add('<circle r="60" fill="url(#snow-puff)"/>', cloud), x: 400 + i * 45, rise: between(70, 150), size: between(0.8, 1.6), late: between(0, 0.22) }));
+    const puffs = Array.from({ length: 13 }, (_, i) => ({ element: add('<circle r="60" fill="url(#snow-puff)"/>', cloud), x: CENTRE + (i - 6) * 45, rise: between(70, 150), size: between(0.8, 1.6), late: between(0, 0.22) }));
     return { cloud, team, harness, reins, bodies, legs, loose, puffs, flash, cap: bodies[0].querySelector('.cap'), burst: layer('', '.breath') };
   }
 
@@ -193,7 +194,7 @@
       for (const { element, x, rise, size, late } of stage.puffs) {
         const u = clamp((progress - late) / (1 - late), 0, 1);
         const up = 1 - (1 - u) ** 3;
-        place(element, x + (x - 670) * 0.25 * up, 880 - rise * up, 0, size * (0.4 + 0.8 * up));
+        place(element, x + (x - CENTRE) * 0.25 * up, 880 - rise * up, 0, size * (0.4 + 0.8 * up));
         element.style.opacity = 0.9 * smooth(u / 0.12) * (1 - smooth((u - 0.35) / 0.65));
       }
     },
