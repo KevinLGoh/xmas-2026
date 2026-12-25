@@ -34,7 +34,8 @@ body{margin:0;background:#102C23}
 .snow-mid{--size:calc(var(--w)*1);background-image:url(assets/snow-mid.svg);animation-duration:36s}
 .snow-near{--size:calc(var(--w)*1.12);background-image:url(assets/snow-near.svg);animation-duration:25s}
 .breath{transform-origin:600px 835px;animation:breathe 4.5s ease-in-out infinite alternate}
-.eye{transform-origin:716px 397px;animation:blink 6s ease-in-out infinite}
+.lid-upper{animation:lid-upper 6s ease-out infinite}
+.lid-lower{animation:lid-lower 6s ease-out infinite}
 .tail{transform-origin:376px 690px;animation:flick 9s ease-in-out infinite}
 .fir-left{transform-origin:-36px 950px;animation:sway 5s ease-in-out infinite alternate}
 .fir-right{transform-origin:1238px 850px;animation:sway 6s ease-in-out -2s infinite alternate}
@@ -45,13 +46,14 @@ body{margin:0;background:#102C23}
 .wish{animation:rise 900ms cubic-bezier(0.23,1,0.32,1) 550ms backwards}
 @keyframes snowfall{ to{transform:translateY(var(--tile))} }
 @keyframes breathe{ to{transform:scale(1.004,1.009)} }
-@keyframes blink{ 0%,96.5%,100%{transform:scaleY(1)} 98.2%{transform:scaleY(.08)} }
+@keyframes lid-upper{ 0%,95.5%,100%{transform:translateY(0)} 97%,97.6%{transform:translateY(36px)} }
+@keyframes lid-lower{ 0%,95.5%,100%{transform:translateY(0)} 97%,97.6%{transform:translateY(-18px)} }
 @keyframes flick{ 0%,86%,90%,95%,100%{transform:rotate(0deg)} 88%{transform:rotate(5deg)} 92.5%{transform:rotate(3.5deg)} }
 @keyframes sway{ from{transform:rotate(-.8deg)} to{transform:rotate(1deg)} }
 @keyframes mist{ from{transform:translateX(-24px)} to{transform:translateX(24px)} }
 @keyframes rise{ from{opacity:0;transform:translateY(16px)} }
 @keyframes appear{ from{opacity:0} }
 @media (prefers-reduced-motion:reduce){
-.snow,.breath,.eye,.tail,.fir-left,.fir-right,.fir-far-left,.fir-far-right,.mist{animation:none}
+.snow,.breath,.lid-upper,.lid-lower,.tail,.fir-left,.fir-right,.fir-far-left,.fir-far-right,.mist{animation:none}
 .greeting,.wish{animation-name:appear}
 }
