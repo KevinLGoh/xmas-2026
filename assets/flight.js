@@ -32,7 +32,7 @@
   const CLOUD_SECONDS = 1.4;
   const PAUSE_SECONDS = 3;
   const ESCAPE = TOUCHDOWN + 2.9;
-  const LOOMING = 1.4; // How much bigger the distant robin is by the time they meet.
+  const TINY = 0.081; // The robin on impact, when its body is smaller than a reindeer's.
   const COMEBACK = 6; // Where the flight picks up again after the pause.
   const CROOKED = -15;
 
@@ -156,7 +156,6 @@
   let act = null;
 
   const doomed = () => act.shaken && !act.back;
-  const looming = (t) => (doomed() ? smooth((t - MEET + 1.6) / 1.6) : 0);
   const panic = (t) => (doomed() ? smooth((t - PANIC_FROM) / 0.12) : 0);
 
   function begin(mode) {
@@ -415,7 +414,8 @@
 
   function airPose(t, dt, { stroke, pushing, beating, distant, cruise, braking, wings }) {
     const at = (column, read) => follow(act.route, t, column, read);
-    const scale = Math.exp(at(3, Math.log)) * mix(1, LOOMING, looming(t));
+    const planned = Math.exp(at(3, Math.log));
+    const scale = doomed() ? mix(planned, TINY * sleigh.depth(Math.max(0, MEET - t)), smooth((t - 1) / 1.7)) : planned;
     // The pose holds still while one drawing takes over from the other.
     const away = smooth((t - TAKE_OFF - FADE) / 0.34);
     const yaw = at(4) * away;
@@ -441,7 +441,7 @@
       // The hat streams out behind the robin at speed, and falls back as it slows down.
       swing: (act.swing + 24 * (1 - 0.8 * braking)) * away * smooth((HANDOVER - t) / 0.4),
       askew: act.back ? CROOKED : 0,
-      haze: mix(smooth((0.88 - scale) / 0.74), 1, looming(t)),
+      haze: smooth((0.88 - scale) / 0.74),
       dusk: smooth((390 - Math.hypot(at(1) - MOON[0], at(2) - MOON[1])) / 130) * pulse(t, 2.6, 6.3, 0.9),
     };
   }
@@ -531,7 +531,7 @@
     if (t < LANDING) {
       const { x, y, turn, opacity } = sleigh.crash(t - FREEZE);
       // The drawing turns about the hips, so it is moved to make it turn about its middle.
-      const [hx, hy, scale] = [86, 294, 0.165 * LOOMING];
+      const [hx, hy, scale] = [86, 294, TINY];
       const [c, s] = [Math.cos(turn * Math.PI / 180), Math.sin(turn * Math.PI / 180)];
       const flail = wave(t * 7);
       art.draw({
