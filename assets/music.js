@@ -7,6 +7,7 @@
   const BAR = 6;
   const VERSE_BARS = 12;
   const LOOKAHEAD_SECONDS = 3;
+  const LOUDNESS = 0.55;
   const TRANSPOSE = -2;
 
   /** Each note is a MIDI number and a length in quaver beats. */
@@ -29,9 +30,12 @@
   const G7 = [43, 55, 59, 65];
   const CHORDS = [[C, 12], [G7, 6], [C, 6], [F, 6], [C, 6], [F, 6], [C, 6], [G7, 6], [C, 6], [C, 3], [G7, 3], [C, 6]];
 
-  const button = document.querySelector('.music');
+  const mute = document.querySelector('#mute-music');
   const Live = window.AudioContext || window.webkitAudioContext;
-  if (!Live) return;
+  if (!Live) {
+    mute.disabled = true;
+    return;
+  }
 
   const pitch = (note) => 440 * 2 ** ((note + TRANSPOSE - 69) / 12);
 
@@ -51,19 +55,19 @@
   function makeOutput(context, destination) {
     const output = context.createGain();
     const echo = context.createGain();
-    echo.gain.value = 0.35;
+    echo.gain.value = 0.45;
     output.connect(destination);
     output.connect(makeRoom(context)).connect(echo).connect(destination);
     return output;
   }
 
   function bell(context, output, note, start, volume, ring) {
-    for (const [ratio, level, fade] of [[1, 1, 1], [2, 0.22, 0.6], [4, 0.05, 0.3]]) {
+    for (const [ratio, level, fade] of [[1, 1, 1], [2, 0.09, 0.6], [4, 0.01, 0.3]]) {
       const tone = context.createOscillator();
       const gain = context.createGain();
       tone.frequency.value = pitch(note) * ratio;
       gain.gain.setValueAtTime(0, start);
-      gain.gain.linearRampToValueAtTime(volume * level, start + 0.015);
+      gain.gain.linearRampToValueAtTime(volume * level, start + 0.045);
       gain.gain.exponentialRampToValueAtTime(0.0001, start + ring * fade);
       tone.connect(gain).connect(output);
       tone.start(start);
@@ -117,7 +121,7 @@
     for (const { what, at, beats } of melodyBars[bar % VERSE_BARS]) {
       const when = start + at * BEAT;
       bell(context, output, what, when, at % 3 === 0 ? 0.17 : 0.14, Math.max(1.6, beats * BEAT + 1.2));
-      if (second) bell(context, output, what + 12, when, 0.03, 1.2);
+      if (second) bell(context, output, what + 12, when, 0.012, 1.2);
     }
     for (const { what, at, beats } of chordBars[bar % VERSE_BARS]) {
       pad(context, output, what, start + at * BEAT, beats * BEAT, 0.022);
@@ -141,24 +145,19 @@
     }
   }
 
-  function show() {
-    const label = playing ? 'Mute music' : 'Play music';
-    button.setAttribute('aria-label', label);
-    button.title = label;
-    button.classList.toggle('playing', playing);
-  }
-
   function update() {
     clearTimeout(rest);
     const audible = playing && !document.hidden;
     if (audible) live.resume().catch(() => {});
     else rest = setTimeout(() => live.suspend(), 900);
     volume.gain.cancelScheduledValues(live.currentTime);
-    volume.gain.setTargetAtTime(audible ? 1 : 0, live.currentTime, audible ? 0.5 : 0.15);
+    volume.gain.setTargetAtTime(audible ? LOUDNESS : 0, live.currentTime, audible ? 0.5 : 0.15);
   }
 
-  button.addEventListener('click', () => {
+  mute.addEventListener('change', () => {
+    playing = !mute.checked;
     if (!live) {
+      if (!playing) return;
       live = new Live();
       volume = live.createGain();
       volume.gain.value = 0;
@@ -168,13 +167,8 @@
       schedule();
       setInterval(schedule, 500);
     }
-    playing = !playing;
-    show();
     update();
   });
 
   document.addEventListener('visibilitychange', () => { if (live) update(); });
-
-  show();
-  button.hidden = false;
 })();
