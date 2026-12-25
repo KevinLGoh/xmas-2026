@@ -143,7 +143,7 @@
     const shank = (left) => $$('.shanks path').map(readPath).filter(({ points }) => (points[0][0] < 640) === left);
     const leg = (side, hip, joint, foot) => ({ hip, joint, foot, paths: shank(side === 'left'), feet: $$(`.foot-${side}`).map((element) => ({ element, base: element.getAttribute('transform'), bendToes: makeBend([...element.querySelectorAll('path')], [0, 0], toeWeight, 0) })) });
     return {
-      bendNeck: makeBend($$('#robin path, #breast path, .plumage path, .hat-shadow path, .beak > path'), NECK, headWeight),
+      bendNeck: makeBend($$('#robin path, #breast path, .plumage path, .hat-shadow path'), NECK, headWeight),
       bendHat: makeBend($$('#crown path, .crown path'), HAT_FOLD, hatWeight),
       head: $$('.beak-parts, .eye, .hat'),
       pom: $('.pom'),

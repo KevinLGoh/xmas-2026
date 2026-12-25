@@ -138,15 +138,14 @@
       defs.append(clone);
     }
     const bodyParts = ['.plumage', '#shade', '.hat-shadow'].map((selector) => copy($(selector), own));
-    const cheek = $$('.beak > path').map((path) => copy(path));
     const beak = copy($('.beak-parts'));
     const eye = makeEye();
     const hat = makeHat('fly-crown');
-    inner.append(bodyParts[0], beak, ...cheek, bodyParts[1], eye);
+    inner.append(beak, bodyParts[0], bodyParts[1], eye);
     const veil = add(inner, `<path d="${$('#robin path').getAttribute('d')}"/><path d="${BEAK}"/>`);
     inner.append(bodyParts[2], hat.group);
     for (const rect of bodyParts.flatMap((part) => $$('rect', part))) for (const [name, value] of Object.entries({ x: 0, y: 0, width: 1200, height: 1200 })) rect.setAttribute(name, value);
-    const paths = [...bodyParts.flatMap((part) => $$('path', part)), ...cheek, veil.children[0], ...['robin', 'breast', 'belly', 'bellyWide'].map((id) => $('path', $(`#fly-${id}`, defs)))].map(readPath);
+    const paths = [...bodyParts.flatMap((part) => $$('path', part)), veil.children[0], ...['robin', 'breast', 'belly', 'bellyWide'].map((id) => $('path', $(`#fly-${id}`, defs)))].map(readPath);
     const lights = $$('ellipse', bodyParts[1]).map((element) => ({ element, base: element.getAttribute('transform') ?? '', at: [Number(element.getAttribute('cx')), Number(element.getAttribute('cy'))] }));
     const back = add(bodyParts[0], patch([0, 0, 260, 92], BROWN, BROWN, $$('.plumage path[stroke-width="4"]').filter((path) => !path.hasAttribute('opacity')).slice(0, 2), [560, 560], 150));
     inner.setAttribute('transform', `translate(${-MIDDLE[0]} ${-MIDDLE[1]})`);
