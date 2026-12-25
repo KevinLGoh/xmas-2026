@@ -154,6 +154,16 @@
     volume.gain.setTargetAtTime(audible ? LOUDNESS : 0, live.currentTime, audible ? 0.5 : 0.15);
   }
 
+  /** Lets the robin dance in time. The wait allows for the delay before a sound leaves the speakers. */
+  window.carol = {
+    beatMs: BEAT * 1000,
+    msToNextBeat() {
+      if (!playing || live.state !== 'running') return null;
+      const heard = live.currentTime - (live.outputLatency || live.baseLatency || 0);
+      return ((nextTime - heard) % BEAT) * 1000;
+    },
+  };
+
   mute.addEventListener('change', () => {
     playing = !mute.checked;
     if (!live) {
