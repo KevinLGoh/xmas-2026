@@ -550,7 +550,6 @@
   function tidyUp(t) {
     const since = t - TOUCHDOWN;
     cue(COMEBACK + 0.4, 'hello', () => say('faint'));
-    cue(COMEBACK + 0.8, 'flourish', () => sounds.play('flourish'));
     if (act.air.y < 600) cue(0, 'clear', () => art.inFront(false));
     cue(TOUCHDOWN, 'thud', () => sounds.play('land'));
     if (since > 0.9) art.ruffle(1 - smooth((since - 1) / 0.75));
