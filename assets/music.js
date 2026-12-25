@@ -9,6 +9,7 @@
   const LOOKAHEAD_SECONDS = 3;
   const LOUDNESS = 0.2;
   const FADE_IN = 0.4; // A time constant, so the full volume arrives after about 1.5 seconds.
+  const SLOW_FADE_IN = 1.4;
   const TRANSPOSE = -2;
 
   /** Each note is a MIDI number and a length in quaver beats. */
@@ -146,22 +147,33 @@
     }
   }
 
-  function update() {
+  let held = false;
+
+  function update(fadeIn = FADE_IN) {
     clearTimeout(rest);
     const audible = playing && !document.hidden;
     if (audible) live.resume().catch(() => {});
     else rest = setTimeout(() => live.suspend(), 900);
     volume.gain.cancelScheduledValues(live.currentTime);
-    volume.gain.setTargetAtTime(audible ? LOUDNESS : 0, live.currentTime, audible ? FADE_IN : 0.15);
+    volume.gain.setTargetAtTime(audible && !held ? LOUDNESS : 0, live.currentTime, held ? 0.012 : audible ? fadeIn : 0.15);
   }
 
-  /** Lets the robin dance in time. The wait allows for the delay before a sound leaves the speakers. */
+  /** Lets the robin dance in time, and stop the music when it bumps into something. The wait allows for the delay before a sound leaves the speakers. */
   window.carol = {
     beatMs: BEAT * 1000,
     msToNextBeat() {
       if (!playing || live.state !== 'running') return null;
       const heard = live.currentTime - (live.outputLatency || live.baseLatency || 0);
       return ((nextTime - heard) % BEAT) * 1000;
+    },
+    hold() {
+      held = true;
+      if (live) update();
+    },
+    resume() {
+      if (!held) return;
+      held = false;
+      if (live) update(SLOW_FADE_IN);
     },
   };
 
