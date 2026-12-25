@@ -25,7 +25,8 @@
   const clamp = (value, limit) => Math.max(-limit, Math.min(limit, value));
 
   function matrixOf(element) {
-    const { a, b, c, d, e, f } = element.transform.baseVal.consolidate().matrix;
+    // Safari writes the combined matrix back to the element, and other scripts still need its original transform, so a copy is measured.
+    const { a, b, c, d, e, f } = element.cloneNode().transform.baseVal.consolidate().matrix;
     return new DOMMatrix([a, b, c, d, e, f]);
   }
 
