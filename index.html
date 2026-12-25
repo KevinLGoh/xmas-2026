@@ -12,9 +12,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600&amp;family=Dancing+Script:wght@600&amp;display=swap">
-<link rel="stylesheet" href="styles.css?v=4">
+<link rel="stylesheet" href="styles.css?v=5">
 <script defer src="assets/branches.js?v=1"></script>
-<script defer src="assets/robin.js?v=1"></script>
+<script defer src="assets/robin.js?v=2"></script>
 </head>
 <body>
 <main class="card">
@@ -54,6 +54,8 @@
 <linearGradient id="q856547" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6A4E36"></stop><stop offset=".6" stop-color="#856547"></stop><stop offset="1" stop-color="#8C6B4B"></stop></linearGradient>
 <clipPath id="bellyWide"><path d="M440 900C450 738 534 632 646 542L920 542L920 900Z"></path></clipPath>
 <clipPath id="crown"><path d="M754 318C746 254 706 206 636 202C560 198 490 236 472 306L498 314C508 282 528 266 552 262C540 286 532 314 532 342Z"></path></clipPath>
+<radialGradient id="iris" gradientUnits="userSpaceOnUse" cx="716" cy="397" r="23"><stop offset=".6" stop-color="#120C0A"></stop><stop offset=".8" stop-color="#3B2115"></stop><stop offset="1" stop-color="#1C110C"></stop></radialGradient>
+<clipPath id="eyeOpening"><circle cx="716" cy="397" r="26"></circle></clipPath>
 <clipPath id="beakArea"><path d="M772 387C806 386 833 397 849 419L844 417C830 430 810 436 772 439Z"></path></clipPath>
 <radialGradient id="fog"><stop offset="0" stop-color="#DFE8E5" stop-opacity="1"></stop><stop offset=".45" stop-color="#DFE8E5" stop-opacity=".62"></stop><stop offset=".75" stop-color="#DFE8E5" stop-opacity=".2"></stop><stop offset="1" stop-color="#DFE8E5" stop-opacity="0"></stop></radialGradient>
 <radialGradient id="moon" gradientUnits="userSpaceOnUse" cx="600" cy="540" r="640"><stop offset="0" stop-color="#EEF0E4" stop-opacity="1"></stop><stop offset="0.22" stop-color="#DCE5DF" stop-opacity="0.98"></stop><stop offset="0.45" stop-color="#B4C8CB" stop-opacity="0.92"></stop><stop offset="0.64" stop-color="#86A4AA" stop-opacity="0.7"></stop><stop offset="0.82" stop-color="#587C7D" stop-opacity="0.34"></stop><stop offset="1" stop-color="#24493D" stop-opacity="0"></stop></radialGradient>
@@ -135,6 +137,7 @@
 <g clip-path="url(#robin)" fill="#24120A"><path d="M505 478C425 555 350 650 262 716C400 748 545 735 606 645C642 580 590 482 505 478Z" transform="translate(1 1.1)" opacity=".034"></path><path d="M505 478C425 555 350 650 262 716C400 748 545 735 606 645C642 580 590 482 505 478Z" transform="translate(3 3.2)" opacity=".034"></path><path d="M505 478C425 555 350 650 262 716C400 748 545 735 606 645C642 580 590 482 505 478Z" transform="translate(5 5.2)" opacity=".034"></path><path d="M505 478C425 555 350 650 262 716C400 748 545 735 606 645C642 580 590 482 505 478Z" transform="translate(7 7.4)" opacity=".034"></path><path d="M505 478C425 555 350 650 262 716C400 748 545 735 606 645C642 580 590 482 505 478Z" transform="translate(9 9.5)" opacity=".034"></path><path d="M505 478C425 555 350 650 262 716C400 748 545 735 606 645C642 580 590 482 505 478Z" transform="translate(11 11.6)" opacity=".034"></path><path d="M505 478C425 555 350 650 262 716C400 748 545 735 606 645C642 580 590 482 505 478Z" transform="translate(13 13.7)" opacity=".034"></path><path d="M505 478C425 555 350 650 262 716C400 748 545 735 606 645C642 580 590 482 505 478Z" transform="translate(15 15.8)" opacity=".034"></path><path d="M505 478C425 555 350 650 262 716C400 748 545 735 606 645C642 580 590 482 505 478Z" transform="translate(17 17.9)" opacity=".034"></path><path d="M505 478C425 555 350 650 262 716C400 748 545 735 606 645C642 580 590 482 505 478Z" transform="translate(19 19.9)" opacity=".034"></path></g>
 </g>
 <g class="beak">
+<path d="M784 406C806 407 822 409 833 414C834 419 829 424 822 427C810 431 798 432 784 432Z" fill="#2A0F0E"></path>
 <g class="jaw">
 <path d="M772 412C805 411 828 413 844 417C830 430 810 436 772 439Z" fill="#65534A"></path>
 <path d="M806 432C818 430 829 427 837 422" fill="none" stroke="#9A8474" stroke-width="2" stroke-linecap="round" opacity=".7"></path>
@@ -219,12 +222,15 @@
 <g clip-path="url(#wing)"><use href="#shade"></use></g>
 </g>
 <g class="eye">
-<circle cx="716" cy="397" r="30" fill="#8E2A27"></circle>
-<circle cx="716" cy="397" r="28" fill="none" stroke="#C97A68" stroke-width="2.500" opacity=".75"></circle>
-<circle cx="716" cy="397" r="25" fill="#1A1210"></circle>
-<path d="M695 401A21 21 0 0 0 737 401C731 412 701 412 695 401Z" fill="#7E4A24"></path>
-<path d="M701 411A21 21 0 0 0 731 411C725 415 707 415 701 411Z" fill="#A96B38" opacity=".8"></path>
-<circle cx="723" cy="388" r="5.500" fill="#FFFDF6"></circle><circle cx="708" cy="404" r="1.800" fill="#FFFDF6" opacity=".7"></circle>
+<circle cx="716" cy="397" r="29" fill="#8E2A27"></circle>
+<circle cx="716" cy="397" r="27.500" fill="none" stroke="#C97A68" stroke-width="2" opacity=".55"></circle>
+<circle cx="716" cy="397" r="25.500" fill="#120C0A"></circle>
+<circle cx="716" cy="397" r="23" fill="url(#iris)"></circle>
+<circle cx="724" cy="387" r="5.500" fill="#FFFDF6"></circle>
+<g clip-path="url(#eyeOpening)">
+<g class="lid-lower"><path d="M684 414Q716 434 748 414L748 460L684 460Z" fill="#A22C29"></path></g>
+<g class="lid-upper"><path d="M684 360Q716 380 748 360L748 310L684 310Z" fill="#AC2F2B"></path><path d="M684 360Q716 380 748 360" fill="none" stroke="#3D1110" stroke-width="3.500"></path></g>
+</g>
 </g>
 <g>
 <g clip-path="url(#robin)"><path d="M530 350Q646 369 756 332" fill="none" stroke="#2A100C" stroke-width="39" stroke-linecap="round" opacity=".28"></path></g>

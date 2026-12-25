@@ -2,7 +2,8 @@
   'use strict';
 
   const SHOULDER = [520, 505];
-  const BEAK_HINGE = [776, 416];
+  const BEAK_HINGE = [784, 413]; // Hidden under the face feathers, where the two halves of the beak meet.
+  const BEAK_OPEN = 9;
   const FLUTTER_MS = 750;
   const MAX_RUFFLE = 14;
   const REACH = 90;
@@ -55,7 +56,7 @@
     const target = notes.some((note) => note.start <= now) ? 1 : 0;
     mouthOpen += (target - mouthOpen) * (1 - Math.exp(-dt * 38));
     if (!notes.length && mouthOpen < 0.005) mouthOpen = 0;
-    jaw.setAttribute('transform', `rotate(${(mouthOpen * 15).toFixed(2)} ${BEAK_HINGE})`);
+    jaw.setAttribute('transform', `rotate(${(mouthOpen * BEAK_OPEN).toFixed(2)} ${BEAK_HINGE})`);
     return notes.length > 0 || mouthOpen > 0;
   }
 
