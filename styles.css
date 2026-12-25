@@ -3,7 +3,8 @@
 :root{--h:100vh;--w:min(calc(var(--h)*.8),108vw);--horizon:calc(var(--h)*.6933)}
 @supports (height:100svh){ :root{--h:100svh} }
 body{margin:0;background:#102C23}
-.card{position:relative;height:var(--h);overflow:hidden}
+/* Without touch-action, the browser would claim a finger brushing the branches as a scroll. */
+.card{position:relative;height:var(--h);overflow:hidden;touch-action:pinch-zoom}
 .scene{position:absolute;left:calc(50% - var(--w)/2);top:calc(var(--horizon) - var(--w)*.8667);display:block;width:var(--w);height:calc(var(--w)*1.25);overflow:visible}
 .paper{position:absolute;inset:0;opacity:.68;pointer-events:none;background:url(assets/6acecdbadf619fa444d664b55eea0528.png) 50% 0/calc(var(--w)*.42667)}
 .message{position:absolute;inset:var(--horizon) 0 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--w)*.02);text-align:center}
@@ -21,6 +22,11 @@ body{margin:0;background:#102C23}
 
 /* Each layer starts one tile above the screen and falls by exactly one tile, so the loop has no seam. */
 .snow{--tile:calc(var(--size)*.88333);position:absolute;inset:calc(var(--tile)*-1) 0 0;pointer-events:none;background-position:50% 0;background-size:var(--size) var(--tile);will-change:transform;animation:snowfall linear infinite}
+.flurry{position:absolute;inset:0;pointer-events:none}
+.flurry i{position:absolute;border-radius:50%;background:#F8F3E6}
+/* Snow leaves the branch at once but builds up again slowly. */
+.clump{transition:opacity 3s ease-out}
+.clump.fallen{opacity:0;transition:none}
 .snow-far{--size:calc(var(--w)*0.85);background-image:url(assets/snow-far.svg);animation-duration:52s}
 .snow-mid{--size:calc(var(--w)*1);background-image:url(assets/snow-mid.svg);animation-duration:36s}
 .snow-near{--size:calc(var(--w)*1.12);background-image:url(assets/snow-near.svg);animation-duration:25s}

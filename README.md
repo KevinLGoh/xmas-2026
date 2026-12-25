@@ -3,10 +3,10 @@
 An animated Christmas card, built with plain HTML, CSS and SVG. There is no build step.
 
 - `index.html` and `styles.css` are the website
-- `assets/` holds the snow layers, the paper texture and the favicon
+- `assets/` holds the script that bends the pine branches, the snow layers, the paper texture and the favicon
 - `Snowy-owl.dc.html`, `canvas.json` and `_runtime/` are the original design export, which the website does not load
 
-GitHub Pages serves the `gh-pages` branch, which holds only the website files. Edit the site on `main` and commit, then publish it with these commands. If you change `styles.css`, raise the number in `styles.css?v=2` in `index.html` so browsers do not pair the new page with an old stylesheet.
+GitHub Pages serves the `gh-pages` branch, which holds only the website files. Edit the site on `main` and commit, then publish it with these commands. If you change `styles.css` or `assets/branches.js`, raise the `?v=` number after its name in `index.html` so browsers do not pair the new page with an old file.
 
 ```bash
 git switch gh-pages
