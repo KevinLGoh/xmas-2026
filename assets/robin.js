@@ -2,8 +2,8 @@
   'use strict';
 
   const SHOULDER = [520, 505];
-  const BEAK_HINGE = [784, 413]; // Hidden under the face feathers, where the two halves of the beak meet.
-  const BEAK_OPEN = 9;
+  const BEAK_HINGE = [806, 414]; // The corner of the mouth, on the base both halves share.
+  const BEAK_OPEN = 12;
   const FLUTTER_MS = 750;
   const MAX_RUFFLE = 14;
   const REACH = 90;
