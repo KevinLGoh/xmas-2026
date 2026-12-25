@@ -3,7 +3,7 @@
   'use strict';
 
   const LIFT_PX = 16; // An upward pull this long lifts the robin. Anything shorter is a click.
-  const FLY_PX = 50;
+  const FLY_PX = 120;
   const GRIP = 45; // How far the robin is pulled before its toes slip off the branch, in units of the drawing.
   const MAX_SIDEWAYS = 230;
   const MAX_HEIGHT = 330;
