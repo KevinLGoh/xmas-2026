@@ -10,12 +10,64 @@
   const PERCH = [516, 549]; // Where the middle of the flight drawing sits when the robin is on the branch.
   const RELEASE = 0.42; // The toes let go once the legs are straight.
   const TAKE_OFF = 0.6;
-  const TOUCHDOWN = 9.35;
-  const HANDOVER = 8.85; // From here on the perched drawing takes over again.
+  const TOUCHDOWN = 9.65;
+  const HANDOVER = 8.85; // From here on the perched drawing takes over again. It has real joints in its legs, so it does the landing.
   const FADE = 0.08; // One drawing fades in over the other, which then fades out, so neither pops.
   const MOON = [600, 488];
   const UPRIGHT = 42; // How steeply the perched robin holds its back.
-  const HOME = 11;
+  const HOME = 11.3;
+
+  /** Seconds since touchdown, the angles of the shoulder, elbow and wrist, how far the wrist bends, how open and twisted the wing is, and how far it has folded. */
+  const FOLDING = [
+    [0, 50, 48, 38, 0, 0.96, 18, 0],
+    [0.15, 53, 52, 44, 0, 0.96, 18, 0],
+    [0.35, 26, 34, 38, 0.14, 0.88, 12, 0.08],
+    [0.48, 6, 16, 22, 0.5, 0.56, 8, 0.42],
+    [0.6, -16, -8, 0, 0.85, 0.3, 3, 0.62],
+    [0.72, -32, -28, -24, 0.95, 0.14, 0, 0.8],
+    [0.85, -40, -40, -40, 0.95, 0.1, 0, 1],
+  ];
+  const FAR_LAG = 0.05; // The far wing follows the near one a little later.
+
+  /** Seconds since touchdown, how far the body leans back, and how far the feet reach ahead of it and are drawn up under it. */
+  const REACHING = [
+    [-0.8, 0, 4, 50],
+    [-0.65, -3.5, 5, 48],
+    [-0.5, -8, 8, 40],
+    [-0.35, -10, 13, 27],
+    [-0.2, -9.5, 15, 12],
+    [-0.08, -8, 12, 2.5],
+    [0, -6, 10, 0],
+  ];
+
+  /** Seconds since touchdown, and the lean, the way still to go and the drop of the body once the feet are held by the branch. The first row carries on the speed of the approach. */
+  const SETTLING = [
+    [-0.04, -6.6, -10.6, -3.6],
+    [0, -6, -10, 0],
+    [0.15, -3, -7, 14],
+    [0.3, 1.5, -3, 26],
+    [0.42, 3.5, -1, 31],
+    [0.6, 3.5, 0, 28],
+    [0.85, 1.3, 0, 10],
+    [1, 0.2, 0, 1.6],
+    [1.1, 0, 0, 0],
+    [1.2, 0, 0, 0],
+  ];
+
+  /** Seconds since touchdown, how far the toes are closed, and how far the foot tips down. They start off curled up, open slowly on the way in and close as soon as they touch. */
+  const GRIPPING = [
+    [-0.8, 70, 0],
+    [-0.65, 66, 0],
+    [-0.5, 48, 0],
+    [-0.35, 22, -4],
+    [-0.2, -6, -9],
+    [-0.08, -22, -11],
+    [0, -24, -8],
+    [0.09, 7, 0],
+    [0.2, 4, 0],
+    [0.36, 0, 0],
+    [0.4, 0, 0],
+  ];
 
   const robin = window.robinRig;
   const { pose, rest, prepare, kickSnow, groundAt, FOOT_X, clamp, smooth } = robin;
@@ -49,9 +101,12 @@
     [5.5, 330, 470, 0.165, 144, -28, 3],
     [6.3, 258, 494, 0.195, 248, -6, -30],
     [7.2, 318, 430, 0.33, 296, 2, -27],
-    [7.9, 424, 394, 0.64, 330, 12, -7],
-    [8.4, 492, 404, 0.91, 353, 32, -1],
+    [7.9, 372, 392, 0.62, 330, 8, -7],
+    [8.4, 420, 402, 0.9, 353, 24, -1],
   ];
+
+  /** Seconds before touchdown and what is left of the way then. It gets shorter ever more slowly, so the robin floats in instead of dropping. */
+  const APPROACH = [0.8, 0.6, 0.4, 0.2, 0].map((left) => [TOUCHDOWN - left, PERCH[0] - 10 - 15 * left - 50 * left ** 2, PERCH[1] - 90 * left - 37.5 * left ** 2, 1, 360, UPRIGHT, 0]);
 
   /** A smooth curve through one column of the route. */
   function follow(route, t, column, read = (value) => value) {
@@ -133,6 +188,27 @@
     art.openPerched(wings, smooth(amount * 2));
     wing.style.opacity = folded;
     wingShadow.style.opacity = folded;
+  }
+
+  /** Each joint starts later than the one before it, so the wing folds from the shoulder to the tip. */
+  function foldingWings(since) {
+    const s = clamp(since, 0, 0.85);
+    const [flap, fore, hand, flex, spread, twist, fold] = [1, 2, 3, 4, 5, 6, 7].map((column) => follow(FOLDING, s, column));
+    return { flap, fore, hand, flex, spread: clamp(spread, 0.1, 1), twist, fold: clamp(fold, 0, 1) };
+  }
+
+  /** The resting wing comes in under the feathers as they reach their places, so its round outline grows with the fold. */
+  function foldWings(since, beaten) {
+    const { wing, wingShadow } = prepare();
+    const there = smooth((since - 0.56) / 0.22);
+    // The last beat dies away while the wings already start to come down.
+    const beating = (wings) => {
+      for (const [i, joint] of ['flap', 'fore', 'hand'].entries()) wings[joint] += beaten[joint] - FOLDING[0][i + 1];
+      return wings;
+    };
+    art.openPerched(beating(foldingWings(since)), 1 - smooth((since - 0.7) / 0.34), beating(foldingWings(since - FAR_LAG)));
+    wing.style.opacity = there;
+    wingShadow.style.opacity = there;
   }
 
   /** A half-open wing that flutters, for when the robin is only lifted. */
@@ -241,7 +317,7 @@
   function plan() {
     const { across, height } = act.from;
     const start = [TAKE_OFF, PERCH[0] + across + 20, PERCH[1] - height - 44, 1, 0, UPRIGHT, 0];
-    return [start, ...ROUTE, [HANDOVER, PERCH[0], PERCH[1] - 100, 1, 360, UPRIGHT, 0], [TOUCHDOWN, ...PERCH, 1, 360, UPRIGHT, 0]];
+    return [start, ...ROUTE, ...APPROACH];
   }
 
   /** The wings follow one rhythm from opening on the branch to folding there again, whichever drawing shows them. */
@@ -249,12 +325,12 @@
     const distant = smooth((0.5 - Math.exp(follow(act.route, t, 3, Math.log))) / 0.34);
     // Far away the robin beats its wings in short bursts and glides in between.
     const cruise = pulse(t, 3.4, 6.2, 0.3);
-    const beating = (1 - cruise * smooth(0.5 + 2.2 * wave(t * 0.92 - 0.02))) * (1 - smooth((t - HANDOVER) / (TOUCHDOWN - HANDOVER)));
-    const braking = smooth((t - 7.8) / 0.75);
+    const beating = (1 - cruise * smooth(0.5 + 2.2 * wave(t * 0.92 - 0.02))) * (1 - smooth((t - TOUCHDOWN + 0.28) / 0.5));
+    const braking = smooth((t - 8.2) / 0.6);
     // In the turn back the beats are smaller, so the raised outer wing and the lowered inner one can be told apart.
     const banking = pulse(t, 5.8, 7.4, 0.4);
     // The wings are raised again when the feet reach out for the branch.
-    if (t >= 8) act.hurry ??= (Math.round(act.beat + 4) - act.beat) / (HANDOVER - t);
+    if (t >= 8) act.hurry ??= (Math.round(act.beat + 7) - act.beat) / (TOUCHDOWN - t);
     if (t > TAKE_OFF) act.beat += dt * (act.hurry ?? mix(3.4, mix(4.6, 3.4, distant), smooth((t - TAKE_OFF) / 0.4)));
     // Each joint follows the one before it, so a beat runs along the wing from the shoulder to the tip.
     // The push down takes longer than the recovery, and the wing slows down at either end.
@@ -269,8 +345,8 @@
     const pushing = Math.sin(2 * Math.PI * act.beat);
     // The first beats are the strongest.
     const power = 1 + 0.2 * (1 - smooth((t - TAKE_OFF) / 0.7)) + 0.1 * braking;
-    const fold = t < TAKE_OFF ? 1 - smooth((t - 0.14) / 0.3) : smooth((t - TOUCHDOWN - 0.26) / 0.62);
-    const down = t < TAKE_OFF ? 1 - smooth((t - 0.16) / 0.4) : fold;
+    const fold = t < TAKE_OFF ? 1 - smooth((t - 0.14) / 0.3) : 0;
+    const down = t < TAKE_OFF ? 1 - smooth((t - 0.16) / 0.4) : 0;
     const at = (angle) => mix(angle, -60, down);
     // A deeper push shows the wing tips below the round belly when only the outline can be seen.
     // Seen from behind, wings that hang down would look like a cloak, so there they stay further out.
@@ -285,9 +361,9 @@
       cruise,
       braking,
       wings: {
-        flap: at(mix(mix(50, 12, distant), mix(10 + lifted, 52, braking) + mix(54, 17, braking) * power * deeper(stroke), beating)),
-        fore: at(mix(mix(48, 9, distant), mix(8 + lifted, 48, braking) + mix(58, 21, braking) * power * deeper(middle), beating)),
-        hand: at(mix(mix(38, -8, distant), 34 * braking + mix(60, 28, braking) * deeper(late), beating)),
+        flap: at(mix(mix(50, 12, distant), mix(10 + lifted, 60, braking) + mix(54, 17, braking) * power * deeper(stroke), beating)),
+        fore: at(mix(mix(48, 9, distant), mix(8 + lifted, 57, braking) + mix(58, 20, braking) * power * deeper(middle), beating)),
+        hand: at(mix(mix(38, -8, distant), 48 * braking + mix(60, 26, braking) * deeper(late), beating)),
         // The wrist bends on the way up and straightens to push down.
         flex: beating * (1 - braking) * (0.12 + 0.4 * Math.max(0, -pushing)) * mix(0.5, 1, near),
         // On the way up the wing half closes, so it slips through the air.
@@ -298,6 +374,12 @@
     };
   }
 
+  /** Each push of the wings lifts the body a little. The feet need a steady aim, so this fades before they touch. */
+  const bobbing = (t, { pushing, beating }) => -6.5 * pushing * beating * smooth((t - TAKE_OFF) / 0.2) * smooth((TOUCHDOWN - 0.1 - t) / 0.5);
+
+  /** The tail opens to brake and closes once the robin has its balance back. */
+  const tailFan = (t) => 0.6 * smooth((t - 8.5) / 0.7) * (1 - smooth((t - TOUCHDOWN - 0.45) / 0.6));
+
   function airPose(t, dt, { stroke, pushing, beating, distant, cruise, braking, wings }) {
     const at = (column, read) => follow(act.route, t, column, read);
     const scale = Math.exp(at(3, Math.log));
@@ -306,7 +388,7 @@
     const yaw = at(4) * away;
     const turning = (at(4) - follow(act.route, Math.max(TAKE_OFF, t - 0.05), 4)) / 0.05;
     act.swing = mix(act.swing ?? 0, clamp(8 * stroke * beating - turning * 0.06, -20, 14), 1 - Math.exp(-dt * 9));
-    const bob = -6.5 * pushing * beating * scale * smooth((t - TAKE_OFF) / 0.2) * smooth((HANDOVER - t) / 0.2);
+    const bob = scale * bobbing(t, { pushing, beating });
     return {
       x: at(1),
       y: at(2) + bob - cruise * (1 - beating) * -5,
@@ -317,10 +399,12 @@
       roll: at(6),
       ...wings,
       // The tail closes behind the body to fly straight. It opens to steer and to brake.
-      fan: Math.max(0.02 + 0.16 * clamp(Math.abs(turning) / 90, 0, 1), braking * (1 - 0.7 * smooth((t - 8.6) / 0.25)), 0.5 * (1 - smooth((t - TAKE_OFF) / 0.3))),
-      legs: Math.max(smooth((t - 7.9) / 0.55), 1 - smooth((t - 0.8) / 0.32)),
-      // The legs trail for a moment after the push, and reach forwards to land.
-      stride: 30 * pulse(t, TAKE_OFF + 1.5 * FADE, 1.25, 0.16) - 28 * smooth((t - 8.05) / 0.35) + 12 * smooth((t - 8.5) / (HANDOVER - 8.5)),
+      fan: Math.max(0.02 + 0.16 * clamp(Math.abs(turning) / 90, 0, 1), tailFan(t), 0.5 * (1 - smooth((t - TAKE_OFF) / 0.3))),
+      legs: 1 - smooth((t - 0.8) / 0.32),
+      // The curled feet come down from the belly feathers while the robin turns back to the branch.
+      curled: smooth((t - 7.4) / 0.8),
+      // The legs trail for a moment after the push.
+      stride: 30 * pulse(t, TAKE_OFF + 1.5 * FADE, 1.25, 0.16),
       // The hat streams out behind the robin at speed, and falls back as it slows down.
       swing: (act.swing + 24 * (1 - 0.8 * braking)) * away * smooth((HANDOVER - t) / 0.4),
       haze: smooth((0.88 - scale) / 0.74),
@@ -348,21 +432,26 @@
       act.from = { across: act.across.at, height: Math.max(0, act.height.at) };
       act.route = plan();
       act.across.speed = act.height.speed = 0;
+      // The take-off sets the real pose later in the same frame, so this one is never seen.
+      const [[, , ahead, drawnUp], [, curl, turned]] = [REACHING[0], GRIPPING[0]];
+      posePerched({ steps: [ahead, ahead], lifts: [drawnUp, drawnUp], folds: [turned, turned], curls: [curl, curl] });
+      art.curlLegs(prepare().legLayers);
     }
     const beat = beatWings(t, dt);
     if (t < TAKE_OFF + 2 * FADE) takeOff(t, dt);
     if (t >= TAKE_OFF && t < HANDOVER + 2 * FADE) {
       const air = airPose(Math.min(t, HANDOVER), dt, beat);
-      if (t > HANDOVER) Object.assign(air, landingSpot(t));
+      if (t > HANDOVER) Object.assign(air, landingSpot(t, beat), { lean: follow(REACHING, t - TOUCHDOWN, 1) });
       act.air = air;
       art.show();
       art.draw(air);
       art.fade(smooth((t - TAKE_OFF) / FADE) * smooth((HANDOVER + 2 * FADE - t) / FADE));
       showPerched(t < HANDOVER ? 1 - smooth((t - TAKE_OFF - FADE) / FADE) : smooth((t - HANDOVER) / FADE));
     }
-    if (t >= HANDOVER) land(t, dt);
+    if (t >= HANDOVER) land(t, dt, beat);
     if (t < TAKE_OFF + 2 * FADE) openWings(beat.wings, clamp((t - 0.1) / 0.26, 0, 1));
-    else if (act && t >= HANDOVER) openWings(beat.wings, clamp((TOUCHDOWN + 1.02 - t) / 0.56, 0, 1));
+    else if (act && t >= TOUCHDOWN) foldWings(t - TOUCHDOWN, beat.wings);
+    else if (act && t >= HANDOVER) openWings(beat.wings, 1);
   }
 
   function takeOff(t, dt) {
@@ -386,12 +475,30 @@
     posePerched({ y: 42 * crouch - 9 * stretch, lean: 11 * crouch - 3 * stretch, tail: act.tail.at * (1 - settle), hat: hatSwing() * (1 - settle) }, settle);
   }
 
-  /** The last drop onto the branch follows the same curve as the flight. */
-  function landingSpot(t) {
-    return { x: follow(act.route, t, 1), y: follow(act.route, t, 2) };
+  /** The last stretch follows the same curve as the flight. */
+  function landingSpot(t, beat) {
+    return { x: follow(act.route, t, 1), y: follow(act.route, t, 2) + bobbing(t, beat) };
   }
 
-  function land(t, dt) {
+  /**
+   * Places the feet first, and the body in relation to them. In the air the feet belong to the body.
+   * From touchdown on they stay on their spots, and only the body moves.
+   */
+  function footing(t, beat) {
+    const since = t - TOUCHDOWN;
+    if (since >= 0) {
+      const [lean, x, y] = [1, 2, 3].map((column) => follow(SETTLING, Math.min(since, 1.1), column));
+      act.across.speed = act.height.speed = act.across.at = act.height.at = 0;
+      return { lean, x, y };
+    }
+    const [lean, ahead, drawnUp] = [1, 2, 3].map((column) => follow(REACHING, since, column));
+    const body = landingSpot(t, beat);
+    act.across.at = body.x - PERCH[0] + ahead;
+    act.height.at = PERCH[1] - body.y + drawnUp;
+    return { lean, x: -ahead, y: drawnUp, tucked: true };
+  }
+
+  function land(t, dt, beat) {
     // The head, tail and hat stopped moving when the flight drawing took over, so they start afresh.
     cue(HANDOVER, 'arrive', () => Object.assign(act, { head: { at: 0, speed: 0 }, tail: { at: 0, speed: 0 }, hat: { at: 0, speed: 0 } }));
     cue(HANDOVER + 2 * FADE, 'swap', () => {
@@ -399,29 +506,28 @@
       art.hide();
     });
     cue(TOUCHDOWN, 'grip', () => [0, 1].forEach((foot) => kickSnow(foot, 7)));
-    shadowFlight(landingSpot(t));
+    const placed = footing(t, beat);
     const since = t - TOUCHDOWN;
     // Leaning before the fade is over would show two robins side by side.
     const blended = t - HANDOVER - 1.5 * FADE;
-    const brace = smooth((-since) / 0.25) * smooth(blended / 0.16);
-    // The legs take the weight first, and only then do the wings fold.
-    const sink = since > 0 ? 82 * Math.sin(4.6 * since) * Math.exp(-3.2 * since) * (1 - smooth((since - 0.4) / 0.35)) : 0;
-    const fold = 1 - smooth((since - 0.26) / 0.45);
-    const reach = 16 * (1 - smooth((t - HANDOVER - 0.12) / (TOUCHDOWN - HANDOVER - 0.16)));
+    const brace = smooth(blended / 0.3) * (1 - smooth(since / 0.3));
+    const balance = 1 - smooth((since - 0.7) / 0.35);
+    const [curl, turned] = [1, 2].map((column) => follow(GRIPPING, Math.min(since, 0.4), column));
     // A quick shake of the head sets the hat straight again.
-    const shaken = (time) => 6 * pulse(time, TOUCHDOWN + 0.48, TOUCHDOWN + 1.0, 0.14) * wave((time - TOUCHDOWN) * 3.4);
-    const fix = smooth((t - TOUCHDOWN - 0.5) / 0.4);
+    const shaken = (time) => 4 * pulse(time, TOUCHDOWN + 0.82, TOUCHDOWN + 1.24, 0.14) * wave((time - TOUCHDOWN) * 3.4);
+    const fix = smooth((since - 0.8) / 0.36);
     // The pom-pom is loose, so it answers each shake a little later.
-    trail(dt, 5 * smooth(since / 0.2) * fold, 6 * brace, -3.4 * shaken(t - 0.1));
+    // On the way in the head stays level while the chest comes up, with its eyes on the branch.
+    trail(dt, 7 * brace + 5 * smooth(since / 0.3) * balance, 6 * brace + 5 * smooth(since / 0.2) * balance, -3.4 * shaken(t - 0.1));
     posePerched({
-      y: sink,
-      lean: -4 * brace + 0.16 * sink,
+      ...placed,
+      fan: 31 * Math.max(0, tailFan(t) - 0.17),
       head: act.head.at + shaken(t),
       askew: -9 * smooth(blended / 0.3) * (1 - fix) + 3 * Math.sin(Math.PI * clamp((fix - 0.6) / 0.4, 0, 1)),
-      steps: [reach, reach],
+      steps: [0, 0],
       lifts: [0, 0],
-      folds: [-12 * brace, -12 * brace],
-      curls: [-24 * brace, -24 * brace],
+      folds: [turned, turned],
+      curls: [curl, curl],
     });
     cue(TOUCHDOWN + 1.3, 'thanks', () => send('chirp'));
     if (t > HOME && settled()) finish();
