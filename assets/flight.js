@@ -26,8 +26,13 @@
   const SHAKE_MS = 7000;
   const MEET = 4.4;
   const SLEIGH_SECONDS = 2.2;
-  const FALL_SECONDS = 2.6;
-  const PAUSE_SECONDS = 2.3;
+  const PANIC_FROM = MEET - 0.9; // The robin sees the sleigh coming.
+  const FREEZE = 0.1;
+  const LANDING = 2.6;
+  const CLOUD_SECONDS = 1.4;
+  const PAUSE_SECONDS = 3;
+  const ESCAPE = TOUCHDOWN + 2.9;
+  const LOOMING = 1.4; // How much bigger the distant robin is by the time they meet.
   const COMEBACK = 6; // Where the flight picks up again after the pause.
   const CROOKED = -15;
 
@@ -149,6 +154,10 @@
   }
 
   let act = null;
+
+  const doomed = () => act.shaken && !act.back;
+  const looming = (t) => (doomed() ? smooth((t - MEET + 1.6) / 1.6) : 0);
+  const panic = (t) => (doomed() ? smooth((t - PANIC_FROM) / 0.12) : 0);
 
   function begin(mode) {
     robin.owner = 'flight';
@@ -322,6 +331,7 @@
   function finish() {
     if (act.back) {
       art.ruffle(0);
+      sleigh.hide();
       window.carol?.resume();
     }
     openWings({}, 0);
@@ -347,14 +357,14 @@
   function beatWings(t, dt) {
     const distant = smooth((0.5 - Math.exp(follow(act.route, t, 3, Math.log))) / 0.34);
     // Far away the robin beats its wings in short bursts and glides in between.
-    const cruise = act.back ? 0 : pulse(t, 3.4, 6.2, 0.3);
+    const cruise = act.back ? 0 : pulse(t, 3.4, 6.2, 0.3) * (1 - panic(t));
     const beating = (1 - cruise * smooth(0.5 + 2.2 * wave(t * 0.92 - 0.02))) * (1 - smooth((t - TOUCHDOWN + 0.28) / 0.5));
     const braking = smooth((t - 8.2) / 0.6);
     // In the turn back the beats are smaller, so the raised outer wing and the lowered inner one can be told apart.
     const banking = act.back ? 0 : pulse(t, 5.8, 7.4, 0.4);
     // The wings are raised again when the feet reach out for the branch.
     if (t >= 8) act.hurry ??= (Math.round(act.beat + 7) - act.beat) / (TOUCHDOWN - t);
-    if (t > TAKE_OFF) act.beat += dt * (act.hurry ?? mix(3.4, mix(4.6, 3.4, distant), smooth((t - TAKE_OFF) / 0.4)));
+    if (t > TAKE_OFF) act.beat += dt * (act.hurry ?? mix(mix(3.4, mix(4.6, 3.4, distant), smooth((t - TAKE_OFF) / 0.4)), 9, panic(t)));
     // Each joint follows the one before it, so a beat runs along the wing from the shoulder to the tip.
     // The push down takes longer than the recovery, and the wing slows down at either end.
     const beat = (lag) => {
@@ -405,7 +415,7 @@
 
   function airPose(t, dt, { stroke, pushing, beating, distant, cruise, braking, wings }) {
     const at = (column, read) => follow(act.route, t, column, read);
-    const scale = Math.exp(at(3, Math.log));
+    const scale = Math.exp(at(3, Math.log)) * mix(1, LOOMING, looming(t));
     // The pose holds still while one drawing takes over from the other.
     const away = smooth((t - TAKE_OFF - FADE) / 0.34);
     const yaw = at(4) * away;
@@ -431,7 +441,7 @@
       // The hat streams out behind the robin at speed, and falls back as it slows down.
       swing: (act.swing + 24 * (1 - 0.8 * braking)) * away * smooth((HANDOVER - t) / 0.4),
       askew: act.back ? CROOKED : 0,
-      haze: smooth((0.88 - scale) / 0.74),
+      haze: mix(smooth((0.88 - scale) / 0.74), 1, looming(t)),
       dusk: smooth((390 - Math.hypot(at(1) - MOON[0], at(2) - MOON[1])) / 130) * pulse(t, 2.6, 6.3, 0.9),
     };
   }
@@ -461,10 +471,11 @@
       posePerched({ steps: [ahead, ahead], lifts: [drawnUp, drawnUp], folds: [turned, turned], curls: [curl, curl] });
       art.curlLegs(prepare().legLayers);
     }
-    if (act.shaken && !act.back && t > MEET - SLEIGH_SECONDS) {
+    if (doomed() && t > MEET - SLEIGH_SECONDS) {
+      const near = clamp(1 - (MEET - t) / SLEIGH_SECONDS, 0, 1);
       sleigh.approach(Math.max(0, MEET - t), [1, 2].map((column) => follow(act.route, MEET, column)));
-      cue(MEET - SLEIGH_SECONDS, 'bells', () => sounds.play('approach', SLEIGH_SECONDS));
-      cue(MEET - 0.3, 'surprise', () => say('surprised'));
+      ring(near, dt * mix(4, 15, near ** 2));
+      cue(PANIC_FROM, 'surprise', () => say('surprised'));
       if (t >= MEET) {
         change('crash');
         return;
@@ -481,11 +492,25 @@
       art.fade(smooth((t - TAKE_OFF) / FADE) * smooth((HANDOVER + 2 * FADE - t) / FADE));
       showPerched(t < HANDOVER ? 1 - smooth((t - TAKE_OFF - FADE) / FADE) : smooth((t - HANDOVER) / FADE));
     }
-    if (act.back) tidyUp(t);
+    if (act.back) tidyUp(t, dt);
     if (t >= HANDOVER) land(t, dt, beat);
     if (t < TAKE_OFF + 2 * FADE) openWings(beat.wings, clamp((t - 0.01) / 0.36, 0, 1));
     else if (act && t >= TOUCHDOWN) foldWings(t - TOUCHDOWN, beat.wings);
     else if (act && t >= HANDOVER) openWings(beat.wings, 1);
+  }
+
+  /** Shakes the bells each time another whole one has built up. */
+  function ring(near, more) {
+    const before = act.bells ?? 1;
+    act.bells = before + more;
+    if (Math.floor(act.bells) > Math.floor(before) || act.bells === 1 + more) sounds.play('bell', near);
+  }
+
+  const card = document.querySelector('.card');
+
+  function shakeScreen() {
+    const knocks = [[0, 0], [-9, 5], [8, -6], [-6, -4], [5, 3], [-2, 1], [0, 0]];
+    for (const element of card.querySelectorAll('.scene, .message')) element.animate(knocks.map(([x, y]) => ({ transform: `translate(${x}px, ${y}px)` })), { duration: 380 });
   }
 
   /** The robin and the sleigh fall out of the sky, and for a while nothing happens at all. */
@@ -494,12 +519,19 @@
     cue(0, 'collide', () => {
       window.carol?.hold();
       sounds.play('collide');
+      sleigh.impact();
+      card.classList.add('frozen');
     });
-    cue(0.15, 'fall', () => sounds.play('fall', FALL_SECONDS - 0.35));
-    if (t < FALL_SECONDS) {
-      const { x, y, turn, opacity } = sleigh.crash(t);
+    if (t < FREEZE) return;
+    cue(FREEZE, 'thaw', () => {
+      card.classList.remove('frozen');
+      shakeScreen();
+    });
+    cue(FREEZE + 0.12, 'fall', () => sounds.play('fall', LANDING - FREEZE - 0.2));
+    if (t < LANDING) {
+      const { x, y, turn, opacity } = sleigh.crash(t - FREEZE);
       // The drawing turns about the hips, so it is moved to make it turn about its middle.
-      const [hx, hy, scale] = [86, 294, 0.165];
+      const [hx, hy, scale] = [86, 294, 0.165 * LOOMING];
       const [c, s] = [Math.cos(turn * Math.PI / 180), Math.sin(turn * Math.PI / 180)];
       const flail = wave(t * 7);
       art.draw({
@@ -517,17 +549,22 @@
         swing: 14 * wave(t * 3),
         haze: 1,
         dusk: 1,
+        hatless: true,
         behind: true,
       });
       art.fade(opacity);
       return;
     }
-    cue(FALL_SECONDS, 'silence', () => {
-      sleigh.hide();
+    cue(LANDING, 'ground', () => {
       art.hide();
-      sounds.play('breeze', PAUSE_SECONDS + 0.6);
+      sounds.play('ground');
     });
-    if (t >= FALL_SECONDS + PAUSE_SECONDS) comeBack();
+    if (t < LANDING + CLOUD_SECONDS) {
+      // The hats and presents are lighter, so the last of them only come down now.
+      sleigh.crash(t - FREEZE);
+      sleigh.cloud((t - LANDING) / CLOUD_SECONDS);
+    } else cue(LANDING + CLOUD_SECONDS, 'silence', () => sleigh.hide());
+    if (t >= LANDING + CLOUD_SECONDS + PAUSE_SECONDS) comeBack();
   }
 
   function comeBack() {
@@ -546,15 +583,18 @@
     art.inFront(true);
   }
 
-  /** The perched robin shakes its feathers flat and then sets its hat straight. */
-  function tidyUp(t) {
+  /** The perched robin shakes its feathers flat and sets its hat straight, and then Santa carries on with his journey. */
+  function tidyUp(t, dt) {
     const since = t - TOUCHDOWN;
     cue(COMEBACK + 0.4, 'hello', () => say('faint'));
     if (act.air.y < 600) cue(0, 'clear', () => art.inFront(false));
     cue(TOUCHDOWN, 'thud', () => sounds.play('land'));
     if (since > 0.9) art.ruffle(1 - smooth((since - 1) / 0.75));
     cue(TOUCHDOWN + 2.3, 'relief', () => say('relieved'));
-    cue(TOUCHDOWN + 2.6, 'music', () => window.carol?.resume());
+    if (t < ESCAPE) return;
+    const escaped = sleigh.escape(t - ESCAPE);
+    if (escaped > 0 && escaped < 0.8) ring(0.45 * (1 - escaped), dt * 11);
+    if (escaped > 0.5) cue(ESCAPE, 'music', () => window.carol?.resume());
   }
 
   function takeOff(t, dt) {
@@ -635,7 +675,7 @@
       curls: [curl, curl],
     });
     if (!act.back) cue(TOUCHDOWN + 1.3, 'thanks', () => send('chirp'));
-    if (t > HOME + (act.back ? 1.4 : 0) && settled()) finish();
+    if (t > (act.back ? ESCAPE + 3.6 : HOME) && settled()) finish();
   }
 
   function step(now) {

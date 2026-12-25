@@ -58,6 +58,7 @@ body{margin:0;background:#102C23}
 .flurry{position:absolute;inset:0;pointer-events:none}
 .flurry i{position:absolute;border-radius:50%;background:#F8F3E6}
 /* Snow leaves the branch at once but builds up again slowly. */
+.frozen .snow{animation-play-state:paused}
 .clump{transition:opacity 3s ease-out}
 .clump.fallen{opacity:0;transition:none}
 .snow-far{--size:calc(var(--w)*0.85);background-image:url(assets/snow-far.svg);animation-duration:52s}
