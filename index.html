@@ -12,10 +12,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600&amp;family=Dancing+Script:wght@600&amp;display=swap">
-<link rel="stylesheet" href="styles.css?v=6">
+<link rel="stylesheet" href="styles.css?v=7">
 <script defer src="assets/branches.js?v=1"></script>
-<script defer src="assets/robin.js?v=2"></script>
+<script defer src="assets/robin.js?v=3"></script>
+<script defer src="assets/blink.js?v=1"></script>
 <script defer src="assets/music.js?v=1"></script>
+<script defer src="assets/settings.js?v=1"></script>
 </head>
 <body>
 <main class="card">
@@ -229,8 +231,8 @@
 <circle cx="716" cy="397" r="23" fill="url(#iris)"></circle>
 <circle cx="724" cy="387" r="5.500" fill="#FFFDF6"></circle>
 <g clip-path="url(#eyeOpening)">
-<g class="lid-lower"><path d="M684 414Q716 434 748 414L748 460L684 460Z" fill="#A22C29"></path></g>
-<g class="lid-upper"><path d="M684 360Q716 380 748 360L748 310L684 310Z" fill="#AC2F2B"></path><path d="M684 360Q716 380 748 360" fill="none" stroke="#3D1110" stroke-width="3.500"></path></g>
+<g class="membrane" fill="#D8D5CA" fill-opacity=".15"><path d="M756 364Q740 397 756 430L850 430L850 364Z"></path><path d="M759 364Q743 397 759 430L850 430L850 364Z"></path><path d="M762 364Q746 397 762 430L850 430L850 364Z"></path><path d="M765 364Q749 397 765 430L850 430L850 364Z"></path><path d="M768 364Q752 397 768 430L850 430L850 364Z"></path></g>
+<g class="lid"><path d="M682 435Q716 413 750 435L750 500L682 500Z" fill="#A92E2A"></path><path d="M682 435Q716 413 750 435" fill="none" stroke="#7C1F1E" stroke-width="2"></path></g>
 </g>
 </g>
 <g>
@@ -341,13 +343,22 @@
 </svg>
 <div class="paper" aria-hidden="true"></div>
 <button class="robin" type="button" aria-label="Make the robin chirp"></button>
-<button class="music" type="button" aria-label="Play music" hidden>
-<svg viewBox="0 0 24 24" aria-hidden="true"><path class="speaker" d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500Z"></path><path class="sound-on" d="M15 9.200a4 4 0 0 1 0 5.600M17.500 6.700a7.500 7.500 0 0 1 0 10.600"></path><path class="sound-off" d="M15.500 9.500l5 5M20.500 9.500l-5 5"></path></svg>
+<button class="gear" type="button" aria-label="Sound settings" aria-haspopup="dialog" title="Sound settings" hidden>
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.16 4.94L10.54 2.31L13.46 2.31L13.84 4.94L15.69 5.70L17.82 4.11L19.89 6.18L18.30 8.31L19.06 10.16L21.69 10.54L21.69 13.46L19.06 13.84L18.30 15.69L19.89 17.82L17.82 19.89L15.69 18.30L13.84 19.06L13.46 21.69L10.54 21.69L10.16 19.06L8.31 18.30L6.18 19.89L4.11 17.82L5.70 15.69L4.94 13.84L2.31 13.46L2.31 10.54L4.94 10.16L5.70 8.31L4.11 6.18L6.18 4.11L8.31 5.70Z"></path><circle cx="12" cy="12" r="3.200"></circle></svg>
 </button>
 <div class="message">
 <h1 class="greeting"><span>Merry</span> <span>Christmas</span></h1>
 <p class="wish">Wishing you peace and joy this Christmas<br>and a happy and blessed New Year.</p>
 </div>
+<dialog class="settings" aria-labelledby="settings-title">
+<div class="panel">
+<h2 id="settings-title">Sound settings</h2>
+<label>Mute music<input id="mute-music" type="checkbox" role="switch" autocomplete="off" checked></label>
+<label>Mute chirping<input id="mute-chirp" type="checkbox" role="switch" autocomplete="off"></label>
+<label>Mute all<input id="mute-all" type="checkbox" role="switch" autocomplete="off"></label>
+<button class="close" type="button" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6L18 18M18 6L6 18"></path></svg></button>
+</div>
+</dialog>
 </main>
 </body>
 </html>

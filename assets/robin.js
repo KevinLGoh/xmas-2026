@@ -16,6 +16,7 @@
   const wing = document.querySelector('.wing');
   const wingShadow = document.querySelector('.wing-shadow');
   const button = document.querySelector('.robin');
+  const mute = document.querySelector('#mute-chirp');
 
   const flutter = { until: 0, strength: 0, phase: 0 };
   let mouthOpen = 0;
@@ -176,7 +177,7 @@
     if (!notes.length) {
       const song = composeChirp();
       notes = song.map(({ at, length }) => ({ start: now + at, end: now + at + length }));
-      play(song);
+      if (!mute.checked) play(song);
     }
     if (!calm.matches) flutter.until = now + FLUTTER_MS;
     wake();
