@@ -107,12 +107,13 @@
   }
 
   const pointers = new Map();
-  /** Nothing else moves the robin while it is held or flying. */
-  const busy = () => window.robinRig?.owner === 'flight';
+  const flying = () => window.robinRig?.owner === 'flight';
+  /** A press on a sleeping robin only wakes it, so it does not chirp or dance as well. */
+  const busy = () => flying() || window.robinRig?.owner === 'sleep';
 
   /** A mouse or stylus sends moves while it hovers and a finger only while it touches, so one handler suits all three. */
   function stroke(event) {
-    if (calm.matches || busy()) return;
+    if (calm.matches || flying()) return;
     const last = pointers.get(event.pointerId);
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     if (!last) return;
@@ -146,12 +147,17 @@
     return song;
   }
 
-  function play(song, loudness = 0.09) {
+  /** Browsers keep audio suspended until a click or tap, so every click calls this, even if the chirp only comes later. */
+  function openAudio() {
     const Audio = window.AudioContext || window.webkitAudioContext;
     if (!Audio) return;
     audio ||= new Audio();
-    // Browsers keep audio suspended until a click or tap, which is where this is called from.
     if (audio.state !== 'running') audio.resume().catch(() => {});
+  }
+
+  function play(song, loudness = 0.09) {
+    openAudio();
+    if (!audio) return;
     for (const { at, length, from, peak, to } of song) {
       const start = audio.currentTime + at / 1000;
       const end = start + length / 1000;
@@ -192,6 +198,7 @@
   button.addEventListener('click', (event) => {
     // Safari does not focus a button when it is clicked, and F only works while the robin has focus.
     button.focus({ preventScroll: true });
+    if (!mute.checked) openAudio();
     // Stroking the feathers can end in a click too. Keyboard clicks have no press to compare with.
     const dragged = event.detail > 0 && pressedAt && Math.hypot(event.clientX - pressedAt.x, event.clientY - pressedAt.y) > DRAG_PX;
     pressedAt = null;
@@ -207,6 +214,16 @@
     chirp();
     flap();
   });
+  /** A few feathers shift by themselves, as they do on a sleeping bird. */
+  function stir({ detail = 5 } = {}) {
+    for (let i = 0; i < detail; i++) {
+      const feather = feathers[Math.floor(Math.random() * feathers.length)];
+      feather.speed += (Math.random() < 0.5 ? -1 : 1) * (14 + Math.random() * 22);
+    }
+    wake();
+  }
+
+  button.addEventListener('stir', stir);
   button.addEventListener('chirp', chirp);
   button.addEventListener('flap', flap);
 })();

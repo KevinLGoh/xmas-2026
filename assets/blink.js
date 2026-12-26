@@ -2,22 +2,26 @@
   'use strict';
 
   // People blink about 15 times a minute, at uneven intervals.
-  const BLINK_MS = [250, 400];
+  const BLINK_MS = [150, 250];
   const PAUSE_MS = [2000, 6000];
 
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  const lid = document.querySelector('.lid');
+  const { close, blinkAt } = window.robinEyelids;
   const between = ([min, max]) => min + Math.random() * (max - min);
 
-  /** The lower eyelid stops just short of the top, which leaves a soft, contented curve. */
+  /** The sleeping robin moves its own eyelids. */
+  const asleep = () => window.robinRig.owner === 'sleep';
+
   function blink() {
-    if (calm.matches || document.hidden) return;
-    lid.animate([
-      { transform: 'none', easing: 'ease-in-out' },
-      { transform: 'translate(0, -47px)', offset: 0.42 },
-      { transform: 'translate(0, -47px)', offset: 0.55, easing: 'ease-in-out' },
-      { transform: 'none' },
-    ], { duration: between(BLINK_MS) });
+    if (calm.matches || document.hidden || asleep()) return;
+    const start = performance.now();
+    const length = between(BLINK_MS);
+    requestAnimationFrame(function step(now) {
+      if (asleep()) return;
+      const t = Math.max(0, now - start) / length;
+      close(t < 1 ? blinkAt(t) : 0);
+      if (t < 1) requestAnimationFrame(step);
+    });
   }
 
   function keepBlinking() {
