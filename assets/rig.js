@@ -8,6 +8,7 @@
   const TAIL_ROOT = [376, 690];
   const SHOULDER = [505, 478];
   const WING_ROOT = [530, 520];
+  const TIP_BEND = [450, 610];
   const HIPS = [636, 834];
   const CHEST_SWELL = 4.5; // Just under 1% of the width of the body.
   const WING_SWELL = 0.3; // How much of that the wing follows.
@@ -89,7 +90,7 @@
   function writePath({ element, text, points }, move) {
     let d = text[0];
     points.forEach((point, i) => {
-      const [x, y] = move(point);
+      const [x, y] = move(point, i);
       d += `${x.toFixed(2)} ${y.toFixed(2)}${text[i + 1]}`;
     });
     element.setAttribute('d', d);
@@ -147,6 +148,67 @@
     };
   }
 
+  const tipWeight = ([x]) => smooth((470 - x) / 150);
+
+  /** The three long feathers at the tip of the wing, from the lowest to the highest, and which way each one opens. */
+  const LONG_FEATHERS = [{ middle: [370, 717], root: [428, 698], way: -1 }, { middle: [340, 703], root: [391, 675], way: 0 }, { middle: [310, 690], root: [353, 657], way: 1 }];
+
+  /** Draws the blunt end of the wing back a little, so it never shows between the long feathers once they open. */
+  function tuckEnd([x, y], spread) {
+    const [dx, dy] = [x - TIP_BEND[0], y - TIP_BEND[1]];
+    const kept = 1 - 0.012 * spread * smooth((Math.hypot(dx, dy) - 115) / 40) * tipWeight([x, y]);
+    return [TIP_BEND[0] + dx * kept, TIP_BEND[1] + dy * kept];
+  }
+
+  /** Finds the long feather that each point of a path belongs to, if any. One path can hold several feathers. */
+  function feathersOf({ text, points }, place) {
+    const shapes = [];
+    points.forEach((point, i) => {
+      if (!i || text[i].includes('M')) shapes.push([]);
+      shapes[shapes.length - 1].push(place(point));
+    });
+    return shapes.flatMap((shape) => {
+      const middle = [0, 1].map((axis) => (Math.min(...shape.map((point) => point[axis])) + Math.max(...shape.map((point) => point[axis]))) / 2);
+      const feather = LONG_FEATHERS.find((one) => Math.hypot(one.middle[0] - middle[0], one.middle[1] - middle[1]) < 16);
+      return shape.map(() => feather);
+    });
+  }
+
+  /** Lets the outer part of a wing hang and spreads its long feathers, together with the clip path that gives it its outline. */
+  function makeTips(wing, clip) {
+    const paths = [];
+    for (const element of [clip, ...wing.querySelectorAll('path')]) {
+      let matrix = new DOMMatrix();
+      for (let node = element; node !== wing && node !== clip.parentNode; node = node.parentNode) {
+        const own = node.transform.baseVal.consolidate()?.matrix;
+        if (own) matrix = DOMMatrix.fromMatrix(own).multiply(matrix);
+      }
+      const { a, b, c, d, e, f } = matrix;
+      const place = ([x, y]) => [a * x + c * y + e, b * x + d * y + f];
+      const path = readPath(element, element === clip || element.parentNode.matches('.wing'));
+      if (!path.points.some((point) => tipWeight(place(point)))) continue;
+      const size = a * d - b * c;
+      const back = ([x, y]) => [(d * (x - e) - c * (y - f)) / size, (a * (y - f) - b * (x - e)) / size];
+      const feathers = feathersOf(path, place);
+      const move = (droop, spread) => (point, i) => {
+        const at = place(point);
+        // Each long feather turns whole from its root, so it stays slim.
+        const opened = feathers[i] ? turn(at, spread * feathers[i].way, feathers[i].root) : tuckEnd(at, spread);
+        return back(turn(opened, -droop * tipWeight(at), TIP_BEND));
+      };
+      paths.push({ path, move });
+    }
+    let last = [0, 0];
+    return (droop, spread) => {
+      if (droop === last[0] && spread === last[1]) return;
+      last = [droop, spread];
+      for (const { path, move } of paths) {
+        if (droop || spread) writePath(path, move(droop, spread));
+        else path.element.setAttribute('d', path.d);
+      }
+    };
+  }
+
   const headWeight = ([, y]) => smooth((530 - y) / 110);
   /** The front of the neck fills out as the head tips into it. */
   const neckFill = ([x, y]) => [smooth((x - 680) / 110) * smooth(1 - Math.abs(y - 465) / 90), 0];
@@ -172,12 +234,18 @@
     shade.setAttribute('opacity', '.38');
     far.firstElementChild.append(shade);
     far.setAttribute('display', 'none');
+    // Its tip bends at its own time, so it needs an outline of its own.
+    const outline = $('#wing').cloneNode(true);
+    outline.id = 'farWing';
+    $('#wing').after(outline);
+    for (const element of far.querySelectorAll('[clip-path="url(#wing)"]')) element.setAttribute('clip-path', 'url(#farWing)');
     $('.tail-place').after(far);
     return far;
   }
 
   /** Reading every path takes a moment, so it waits until the robin first moves. */
   function makeRig() {
+    const farWing = makeFarWing();
     const shank = (left) => $$('.shanks path').map(readPath).filter(({ points }) => (points[0][0] < 640) === left);
     const leg = (side, hip, joint, foot) => ({ hip, joint, foot, paths: shank(side === 'left'), feet: $$(`.foot-${side}`).map((element) => ({ element, base: element.getAttribute('transform'), bendToes: makeBend([...element.querySelectorAll('path')], [0, 0], toeWeight, 0) })) });
     return {
@@ -186,7 +254,8 @@
       head: $$('.beak-parts, .eye, .eyelids, .hat'),
       pom: $('.pom'),
       wing: $('.wing-place'),
-      farWing: makeFarWing(),
+      farWing,
+      tips: [makeTips($('.wing-place'), $('#wing path')), makeTips(farWing, $('#farWing path'))],
       wingShadow: $('.wing-shadow'),
       tail: $('.tail-place'),
       tailFeathers: $$('.tail > g').map((element) => ({ element, base: element.getAttribute('transform').match(/^translate\([^)]*\) rotate\([^)]*\)/)[0] })),
@@ -307,7 +376,7 @@
     drawBreath();
   }
 
-  function pose({ x, y: bob, lean, head, tail, hat, lifts, wing = 0, across = 0, height = 0, spin = 0, tuck = 0, fold = 0, folds = [fold, fold], curls = [0, 0], askew = 0, steps = [0, 0], tucked = false, fan = 0, sink = 0, puff = 0, breath = 0 }) {
+  function pose({ x, y: bob, lean, head, tail, hat, lifts, wing = 0, farWing = wing, tips = [[0, 0], [0, 0]], across = 0, height = 0, spin = 0, tuck = 0, fold = 0, folds = [fold, fold], curls = [0, 0], askew = 0, steps = [0, 0], tucked = false, fan = 0, sink = 0, puff = 0, breath = 0 }) {
     const y = bob + (climb(0, x) + climb(1, x)) / 2;
     const fly = (offset) => (across || height || spin % 360 ? `translate(${across.toFixed(2)} ${(-height).toFixed(2)}) rotate(${spin.toFixed(2)} ${MIDDLE[0]} ${MIDDLE[1] + offset})` : '');
     for (const { element, base } of rig.legLayers) element.setAttribute('transform', `${base} ${fly(MIDDLE_OFFSET)}`);
@@ -334,9 +403,10 @@
     for (const element of [rig.wing, rig.wingShadow]) element.setAttribute('transform', `${follow} rotate(${wing.toFixed(2)} ${WING_ROOT})`);
     rig.wingShadow.style.opacity = clamp(1 - wing / 30, 0, 1);
     // The far wing waits behind the body and opens a little later, so its tip never shows beside the near one.
-    const out = smooth((wing - 10) / 24);
-    rig.farWing.setAttribute('display', wing > 10 ? 'inline' : 'none');
-    rig.farWing.setAttribute('transform', `${follow} translate(${(100 - 70 * out).toFixed(1)} ${(10 - 10 * out).toFixed(1)}) rotate(${(wing * 1.5 * out).toFixed(2)} ${WING_ROOT})`);
+    const out = smooth((farWing - 10) / 24);
+    rig.farWing.setAttribute('display', farWing > 10 ? 'inline' : 'none');
+    rig.farWing.setAttribute('transform', `${follow} translate(${(100 - 70 * out).toFixed(1)} ${(10 - 10 * out).toFixed(1)}) rotate(${(farWing * 1.5 * out).toFixed(2)} ${WING_ROOT})`);
+    rig.tips.forEach((bend, i) => bend(...tips[i]));
     rig.tail.setAttribute('transform', `rotate(${tail.toFixed(3)} ${TAIL_ROOT})`);
     rig.bendHat(hat);
     rig.pom.setAttribute('transform', `rotate(${hat.toFixed(3)} ${HAT_FOLD})`);
@@ -352,6 +422,7 @@
     body.setAttribute('transform', bodyBase);
     for (const element of [rig.thighs, rig.wing, rig.wingShadow, rig.tail, rig.pom, ...rig.head]) element.removeAttribute('transform');
     rig.farWing.setAttribute('display', 'none');
+    for (const bend of rig.tips) bend(0, 0);
     tuckLegs(false);
     fanTail(0);
     rig.wingShadow.style.opacity = '';

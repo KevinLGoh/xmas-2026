@@ -18,6 +18,7 @@
   const PLAIN = 1 / 3;
   const TAPERS = 0.78; // How far the eye is shut when its corners start to draw in.
   const HOLE = { from: 36, to: 25.4, by: 0.3 }; // The skin closes evenly over the ring first, so none of it is left at the sides.
+  const WAKING = { ring: 29.6, from: 0.85, by: 0.4, resting: 427.5 }; // On waking, the lids open around the ring as well, so they uncover it with the rest of the eye.
   const REOPENS = 0.38; // The share of a blink that closes the eye.
 
   const group = document.querySelector('.eyelids');
@@ -39,17 +40,18 @@
   const taper = (edge, above, below) => `M${start(edge)}${curve({ ...edge, at: edge.at - above })}${curve({ ...edge, at: edge.at + below }, -1)}Z`;
 
   window.robinEyelids = {
-    /** Shut runs from 0 for an open eye to 1 for a closed one, and sink is how far the head is lowered. */
-    close(shut, sink = 0) {
+    /** Shut runs from 0 for an open eye to 1 for a closed one, and sink is how far the head is lowered. Waking runs to 1 for the wider opening of a robin that wakes up. */
+    close(shut, sink = 0, waking = 0) {
       const open = shut <= 0.005;
       group.setAttribute('display', open ? 'none' : 'inline');
       if (open) return;
       const light = clamp(sink / LOWERED, 0, 1);
       FEATHERS.forEach(([high, low], i) => shading[i].setAttribute('stop-color', `rgb(${high.map((value, k) => Math.round(mix(value, low[k], light)))})`));
-      const hole = mix(HOLE.from, HOLE.to, smooth(shut / HOLE.by));
+      const wide = shut < 0.12 ? mix(HOLE.from, WAKING.ring, smooth(shut / 0.12)) : mix(WAKING.ring, HOLE.to, smooth((shut - WAKING.by) / (WAKING.from - WAKING.by)));
+      const hole = mix(mix(HOLE.from, HOLE.to, smooth(shut / HOLE.by)), wide, waking);
       // The upper lid does the early work, and the lower one rises to meet it near the end.
       const height = mix(UPPER, MEET, 1 - (1 - shut) ** 1.75);
-      const depth = mix(mix(LOWER, RESTING, smooth(shut / 0.4)), MEET, smooth((shut - 0.4) / 0.6));
+      const depth = mix(mix(LOWER, mix(RESTING, WAKING.resting, waking * (1 - smooth((shut - 0.25) / 0.4))), smooth(shut / 0.4)), MEET, smooth((shut - 0.4) / 0.6));
       // The lids slide over a round eye. Tapering their corners any sooner would make the eye itself look squeezed.
       const late = smooth((shut - TAPERS) / (1 - TAPERS));
       // The corners dip a little at first, which keeps the upper lid domed. They rise again so its arch flattens gradually before it turns down.

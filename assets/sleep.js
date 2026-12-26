@@ -4,7 +4,12 @@
 
   const IDLE_MS = 60000;
   const ASLEEP = 14.6;
-  const STRETCH_SECONDS = 1.9;
+  /** The wings rise, stay fully stretched for a moment and fold gently. */
+  const STRETCH = { rise: 0.7, hold: 0.4, fold: 0.85 };
+  const FAR_WING_LAG = 0.13;
+  const TAIL_LAG = 0.07;
+  /** The first blink is slow and the second quick, as the robin shakes off its sleep. */
+  const WAKING_BLINKS = [{ at: 1.5, length: 0.34 }, { at: 1.92, length: 0.17 }];
   const WAKE_LABEL = 'Wake the robin';
 
   const robin = window.robinRig;
@@ -90,11 +95,11 @@
 
   function wakeUp(t) {
     const { from } = act;
-    const blinking = 1.55;
     // A robin that had only begun to nod off has no need to stretch.
     const stretching = from.puff > 0.5;
-    const stretch = blinking + 0.8;
-    const rested = stretching ? stretch + STRETCH_SECONDS : blinking + 0.7;
+    const stretch = 2.2;
+    const rested = stretching ? stretch + STRETCH.rise + STRETCH.hold + STRETCH.fold : stretch;
+    const chirping = rested + 0.25;
     const left = (start, seconds) => 1 - smooth((t - start) / seconds);
     const now = {
       shut: 0,
@@ -104,28 +109,40 @@
       puff: from.puff * left(1.1, 1.4),
       lean: from.lean * left(0, 0.4),
       breath: from.breath * left(0, 0.6),
+      waking: smooth(t / 0.4),
     };
     // The eye opens gradually, and then blinks twice in quick succession.
-    const blinks = [blinking, blinking + 0.42].map((start) => blinkAt(clamp((t - start) / 0.24, 0, 1)));
+    const blinks = WAKING_BLINKS.map(({ at, length }) => blinkAt(clamp((t - at) / length, 0, 1)));
     now.shut = Math.max(from.shut * left(0.1, 1.3), ...blinks);
     if (stretching) {
-      const reach = swell(t, stretch, rested, 0.75, 0.6);
-      now.wing = reach * (46 + 1.4 * Math.sin(t * 34) * smooth((t - stretch - 0.6) / 0.3));
+      const reachAt = (time) => swell(time, stretch, rested, STRETCH.rise, STRETCH.fold);
+      // The tips stay relaxed, with their feathers a little apart, and trail behind the rest of the wing.
+      const tipsAt = (time) => [13 * reachAt(time) + 16 * (reachAt(time) - reachAt(time - 0.12)), 5.5 * reachAt(time)];
+      const reach = reachAt(t);
+      now.wing = 54 * reach;
+      now.farWing = 54 * reachAt(t - FAR_WING_LAG);
+      now.tips = [tipsAt(t), tipsAt(t - FAR_WING_LAG)];
+      now.breath += 1.6 * reach;
       now.crouch -= 7 * reach;
       now.lean += 2.6 * reach;
       now.bow -= 6 * reach;
-      now.tail = 9 * reach;
-      now.fan = 13 * reach;
+      // The tail follows just behind the wings. It closes a little too far and then relaxes.
+      const trailing = reachAt(t - TAIL_LAG) ** 2;
+      const past = swell(t, rested - 0.3, rested + 0.5, 0.35, 0.45);
+      now.tail = 9 * trailing - 0.8 * past;
+      now.fan = 10 * trailing - 1.8 * past;
       cue(rested - 0.1, 'shake', () => stir(14));
     }
-    cue(rested + 0.15, 'chirp', () => button.dispatchEvent(new CustomEvent('chirp', { detail: SOFT_CHIRP })));
-    act.over = t > rested + 0.8;
+    // It tilts its head for a moment, and straightens up again as it chirps.
+    now.bow += 7 * swell(t, rested - 0.35, chirping + 0.5, 0.45);
+    cue(chirping, 'chirp', () => button.dispatchEvent(new CustomEvent('chirp', { detail: SOFT_CHIRP })));
+    act.over = t > chirping + 0.65;
     return now;
   }
 
-  function show({ shut, bow, sink, crouch, puff, lean, breath, wing = 0, tail: wag = 0, fan = 0 }) {
-    robin.pose({ x: 0, y: crouch, lean, head: bow, tail: wag, hat: act.tip.angle, lifts: [0, 0], wing, fan, puff, sink, breath });
-    close(shut, sink);
+  function show({ shut, bow, sink, crouch, puff, lean, breath, waking = 0, wing = 0, farWing = wing, tips, tail: wag = 0, fan = 0 }) {
+    robin.pose({ x: 0, y: crouch, lean, head: bow, tail: wag, hat: act.tip.angle, lifts: [0, 0], wing, farWing, tips, fan, puff, sink, breath });
+    close(shut, sink, waking);
   }
 
   function step(time) {
@@ -133,6 +150,7 @@
     act.last = time;
     act.time += dt;
     const now = act.from ? wakeUp(act.time) : fallAsleep(act.time);
+    if (act.from) stillTail();
     // The tip of the hat hangs from a soft spring, so it trails behind the head and sways with each breath.
     const { tip } = act;
     tip.speed += (-70 * (tip.angle + 0.5 * now.bow - (now.sway ?? 0)) - 9 * tip.speed) * dt;
@@ -144,6 +162,7 @@
   }
 
   function finish() {
+    tail.getAnimations()[0]?.play();
     close(0);
     robin.rest();
     robin.owner = null;
@@ -163,7 +182,6 @@
   function wake() {
     if (!act?.now || act.from) return;
     button.setAttribute('aria-label', label);
-    tail.getAnimations()[0]?.play();
     Object.assign(act, { from: act.now, time: 0, done: new Set() });
   }
 
