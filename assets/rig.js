@@ -244,7 +244,7 @@
     return far;
   }
 
-  /** Reading every path takes a moment, so it waits until the robin first moves. */
+  /** Reading every path takes a moment, so it waits until the first breath or movement needs it. */
   function makeRig() {
     const farWing = makeFarWing();
     const shank = (left) => $$('.shanks path').map(readPath).filter(({ points }) => (points[0][0] < 640) === left);
