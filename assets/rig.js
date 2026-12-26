@@ -180,7 +180,8 @@
     for (const element of [clip, ...wing.querySelectorAll('path')]) {
       let matrix = new DOMMatrix();
       for (let node = element; node !== wing && node !== clip.parentNode; node = node.parentNode) {
-        const own = node.transform.baseVal.consolidate()?.matrix;
+        // Safari writes the combined matrix back to the element, and the flight still needs its original transform, so a copy is measured.
+        const own = node.cloneNode().transform.baseVal.consolidate()?.matrix;
         if (own) matrix = DOMMatrix.fromMatrix(own).multiply(matrix);
       }
       const { a, b, c, d, e, f } = matrix;
