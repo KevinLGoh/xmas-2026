@@ -20,7 +20,6 @@
   const popup = document.querySelector('.settings');
   const tail = document.querySelector('.tail');
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  const label = button.getAttribute('aria-label');
   const mix = (a, b, t) => a + (b - a) * t;
   const between = (min, max) => min + Math.random() * (max - min);
   /** Rises, holds and falls again between two moments. */
@@ -55,6 +54,7 @@
   const NOD_SECONDS = NOD[NOD.length - 1][0];
 
   let act = null;
+  let label;
 
   /** Calls something once, when its moment has come. */
   function cue(at, name, run) {
@@ -174,6 +174,7 @@
     if (robin.owner || calm.matches) return;
     robin.owner = 'sleep';
     robin.prepare();
+    label = button.getAttribute('aria-label');
     button.setAttribute('aria-label', WAKE_LABEL);
     act = { time: 0, last: performance.now(), done: new Set(), tip: { angle: 0, speed: 0 }, nextStir: ASLEEP + 3, nextNod: ASLEEP + 5 };
     requestAnimationFrame(step);

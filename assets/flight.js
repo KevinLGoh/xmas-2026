@@ -96,7 +96,7 @@
   ];
 
   const robin = window.robinRig;
-  const { pose, rest, prepare, kickSnow, groundAt, FOOT_X, clamp, smooth } = robin;
+  const { pose, rest, prepare, kickSnow, clamp, smooth } = robin;
   const art = window.robinFlight;
   const sleigh = window.robinSleigh;
   const sounds = window.crashSounds;

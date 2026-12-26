@@ -19,6 +19,19 @@
   const button = document.querySelector('.robin');
   const mute = document.querySelector('#mute-chirp');
 
+  const fullLabel = button.getAttribute('aria-label');
+  const shortcut = button.getAttribute('aria-keyshortcuts');
+
+  /** With reduced motion the robin only chirps, so its label must not offer the dance or the flight. */
+  function describe() {
+    button.setAttribute('aria-label', calm.matches ? 'Make the robin chirp' : fullLabel);
+    if (calm.matches) button.removeAttribute('aria-keyshortcuts');
+    else button.setAttribute('aria-keyshortcuts', shortcut);
+  }
+
+  describe();
+  calm.addEventListener('change', describe);
+
   const flutter = { until: 0, strength: 0, phase: 0 };
   let mouthOpen = 0;
   let notes = [];
