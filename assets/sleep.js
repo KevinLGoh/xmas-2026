@@ -2,7 +2,7 @@
 (() => {
   'use strict';
 
-  const IDLE_MS = 60000;
+  const IDLE_MS = 25000;
   const ASLEEP = 14.6;
   /** The wings rise, stay fully stretched for a moment and fold gently. */
   const STRETCH = { rise: 0.7, hold: 0.4, fold: 0.85 };
