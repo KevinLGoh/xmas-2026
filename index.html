@@ -22,14 +22,15 @@
 <link rel="stylesheet" href="styles.css?v=12">
 <script defer src="assets/branches.js?v=1"></script>
 <script defer src="assets/robin.js?v=12"></script>
-<script defer src="assets/rig.js?v=4"></script>
+<script defer src="assets/rig.js?v=5"></script>
 <script defer src="assets/dance.js?v=4"></script>
 <script defer src="assets/flight-paths.js?v=1"></script>
-<script defer src="assets/flight-art.js?v=9"></script>
+<script defer src="assets/flight-art.js?v=10"></script>
 <script defer src="assets/sleigh.js?v=4"></script>
 <script defer src="assets/crash-sounds.js?v=4"></script>
 <script defer src="assets/flight.js?v=12"></script>
-<script defer src="assets/blink.js?v=2"></script>
+<script defer src="assets/eyelids.js?v=1"></script>
+<script defer src="assets/blink.js?v=3"></script>
 <script defer src="assets/music.js?v=4"></script>
 <script defer src="assets/settings.js?v=2"></script>
 <script defer src="assets/hints.js?v=2"></script>
@@ -75,7 +76,6 @@
 <clipPath id="bellyWide"><path d="M440 900C450 738 534 632 646 542L920 542L920 900Z"></path></clipPath>
 <clipPath id="crown"><path d="M754 318C746 254 706 206 636 202C560 198 490 236 472 306L498 314C508 282 528 266 552 262C540 286 532 314 532 342Z"></path></clipPath>
 <radialGradient id="iris" gradientUnits="userSpaceOnUse" cx="716" cy="397" r="23"><stop offset=".6" stop-color="#120C0A"></stop><stop offset=".8" stop-color="#3B2115"></stop><stop offset="1" stop-color="#1C110C"></stop></radialGradient>
-<clipPath id="eyeOpening"><circle cx="716" cy="397" r="26"></circle></clipPath>
 <clipPath id="beakArea"><path d="M772 387C806 386 833 397 849 419C835 424.500 812 427.500 790 428L772 428Z"></path></clipPath>
 <linearGradient id="mouthDepth" gradientUnits="userSpaceOnUse" x1="806" y1="0" x2="829" y2="0"><stop offset="0" stop-color="#120B08"></stop><stop offset=".5" stop-color="#1A110D"></stop><stop offset="1" stop-color="#1A110D" stop-opacity="0"></stop></linearGradient>
 <linearGradient id="beakLight" gradientUnits="userSpaceOnUse" x1="804" y1="394" x2="840" y2="413"><stop offset="0" stop-color="#8F6A4E" stop-opacity="0"></stop><stop offset=".3" stop-color="#8F6A4E"></stop><stop offset="1" stop-color="#8F6A4E" stop-opacity="0"></stop></linearGradient>
@@ -283,9 +283,18 @@
 <circle cx="716" cy="397" r="25.500" fill="#120C0A"></circle>
 <circle cx="716" cy="397" r="23" fill="url(#iris)"></circle>
 <circle cx="724" cy="387" r="5.500" fill="#FFFDF6"></circle>
-<g clip-path="url(#eyeOpening)">
-<g class="lid"><path d="M682 435Q716 413 750 435L750 500L682 500Z" fill="#A92E2A"></path><path d="M682 435Q716 413 750 435" fill="none" stroke="#7C1F1E" stroke-width="2"></path></g>
 </g>
+<g class="eyelids" display="none">
+<linearGradient id="lid-feathers" gradientUnits="userSpaceOnUse" x1="0" y1="367" x2="0" y2="427"><stop offset="0"></stop><stop offset="1"></stop></linearGradient>
+<radialGradient id="lid-skin"><stop offset="0" stop-color="#A24C3E" stop-opacity=".26"></stop><stop offset=".7" stop-color="#A24C3E" stop-opacity=".2"></stop><stop offset="1" stop-color="#A24C3E" stop-opacity="0"></stop></radialGradient>
+<radialGradient id="lid-light"><stop offset="0" stop-color="#E0A48C" stop-opacity=".16"></stop><stop offset="1" stop-color="#E0A48C" stop-opacity="0"></stop></radialGradient>
+<clipPath id="lid-area"><path></path><path></path><path clip-rule="evenodd"></path></clipPath>
+<g class="lid-shadow" fill="#160806" fill-opacity=".12"><path></path><path></path><path></path></g>
+<g clip-path="url(#lid-area)">
+<g fill="url(#lid-feathers)"><circle cx="716" cy="397" r="30"></circle><circle cx="716" cy="397" r="32" opacity=".5"></circle><circle cx="716" cy="397" r="34" opacity=".3"></circle></g>
+<circle cx="716" cy="397" r="33" fill="url(#lid-skin)"></circle><ellipse cx="715" cy="394" rx="20" ry="14" fill="url(#lid-light)"></ellipse>
+</g>
+<g class="lid-edges" fill="#6A2320"><path></path><path></path><path></path><path></path></g>
 </g>
 <g class="hat-shadow" clip-path="url(#robin)"><path d="M530 350Q646 369 756 332" fill="none" stroke="#2A100C" stroke-width="39" stroke-linecap="round" opacity=".28"></path></g>
 <g class="hat">

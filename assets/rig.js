@@ -145,7 +145,7 @@
     return {
       bendNeck: makeBend($$('#robin path, #breast path, .plumage path, .hat-shadow path'), NECK, headWeight),
       bendHat: makeBend($$('#crown path, .crown path'), HAT_FOLD, hatWeight),
-      head: $$('.beak-parts, .eye, .hat'),
+      head: $$('.beak-parts, .eye, .eyelids, .hat'),
       pom: $('.pom'),
       wing: $('.wing-place'),
       farWing: makeFarWing(),

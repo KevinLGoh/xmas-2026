@@ -159,13 +159,6 @@
     for (const element of [hat.pom, hat.veil.children[2]]) element.setAttribute('transform', `rotate(${swing.toFixed(2)} ${HAT_FOLD})`);
   }
 
-  function makeEye() {
-    const eye = copy($('.eye'));
-    // A copy that is made in the middle of a blink would stay shut, so the lids are left behind.
-    $$('[clip-path="url(#eyeOpening)"]', eye).forEach((element) => element.remove());
-    return eye;
-  }
-
   function makeSide(defs) {
     const own = Object.fromEntries(['robin', 'breast', 'belly', 'bellyWide', 'bellyShade'].map((id) => [id, `fly-${id}`]));
     const group = document.createElementNS(SVG, 'g');
@@ -177,7 +170,7 @@
     }
     const bodyParts = ['.plumage', '#shade', '.hat-shadow'].map((selector) => copy($(selector), own));
     const beak = copy($('.beak-parts'));
-    const eye = makeEye();
+    const eye = copy($('.eye'));
     const hat = makeHat('fly-crown');
     inner.append(beak, bodyParts[0], bodyParts[1], eye);
     const veil = add(inner, `<path d="${$('#robin path').getAttribute('d')}"/><path d="${BEAK}"/>`);
@@ -282,7 +275,7 @@
     group.querySelector('.end-head').append(place);
     if (front) for (const side of [-1, 1]) {
       const eye = add($('.eyes', group));
-      eye.append(makeEye());
+      eye.append(copy($('.eye')));
       eye.firstElementChild.setAttribute('transform', `scale(${side * 0.86} .86) translate(-716 -397)`);
     }
     // The rear view shows the body in front of the head, and the front view the other way round.
