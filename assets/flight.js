@@ -161,7 +161,7 @@
   function begin(mode) {
     robin.owner = 'flight';
     prepare();
-    art.prepare();
+    robin.whileStill(art.prepare);
     act = {
       mode,
       time: 0,
