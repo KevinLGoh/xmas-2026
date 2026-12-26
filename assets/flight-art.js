@@ -19,8 +19,13 @@
   const HAT_BASE = [645, 340];
   const GIRTH = 0.92; // How wide the body is compared with its length. The robin is nearly as round as a ball.
   const LOOK = 0.62; // How much of the body's tilt the head follows.
+  // The edge of the perched back, from under the hat to the tail.
+  const BACK = [[[524, 352], [495, 384], [475, 425], [460, 470]], [[460, 470], [430, 550], [372, 612], [312, 672]]];
+  const BACK_CURVE = 15; // How far the back of the flying robin arches above a straight line.
+  const BACK_END = 13; // How high the back still is where it meets the tail.
   const WING_SIZE = 1.62;
   const SWEEP = [0.1, 0.18]; // How far the inner and outer wing slant back.
+  const WRIST_BEND = 0.28; // How far a level wing bends back, most of it at the wrist.
   const FORWARDS = 0.12; // A lowered wing reaches forwards instead.
   const RAISED = 0.34; // A raised wing slants back further, which keeps it clear of the face.
   const FAR_HOME = 0.45; // Below this size the robin flies behind all of the falling snow.
@@ -44,6 +49,11 @@
     return group;
   }
 
+  const BACK_POINTS = BACK.flatMap(([a, b, c, d], part) => Array.from({ length: 16 }, (_, i) => {
+    const t = (i + part) / 16;
+    return [0, 1].map((k) => a[k] * (1 - t) ** 3 + 3 * b[k] * t * (1 - t) ** 2 + 3 * c[k] * t * t * (1 - t) + d[k] * t ** 3);
+  }));
+
   /** Tips the whole perched robin forwards without changing its size or shape. The head turns a little less, so it keeps looking ahead. */
   function posture({ pitch, nod }) {
     const lean = REST - pitch;
@@ -52,20 +62,47 @@
       return ([x, y]) => [px + (x - ox) * c - (y - oy) * s, py + (x - ox) * s + (y - oy) * c];
     };
     const tip = turn(MIDDLE, MIDDLE, lean);
-    // The folded wings hide a square corner on the perched rump. In flight it narrows into the tail instead.
+    const leant = smooth(lean / 10);
+    // The folded wings hide a square corner under the perched tail. In flight it narrows into the tail instead.
     const body = ([x, y]) => {
       const [dx, dy] = [x - MIDDLE[0], y - MIDDLE[1]];
       const [f, u] = [dx * cosine(REST) - dy * sine(REST), -dx * sine(REST) - dy * cosine(REST)];
-      const fall = (u > 4 ? (u - 4) * 0.7 * smooth((-130 - f) / 130) : (u - 4) * 0.5 * smooth((-205 - f) / 60)) * smooth(lean / 10);
+      const fall = Math.min(0, u - 4) * 0.62 * smooth((-185 - f) / 80) * leant;
       return tip([x + fall * sine(REST), y + fall * cosine(REST)]);
     };
     const neck = body(NECK);
     const facing = lean * LOOK + nod;
     const head = turn(NECK, neck, facing);
-    const whole = (point) => {
+    const bent = (point) => {
       const weight = smooth((600 - point[1]) / 180);
       const [a, b] = [body(point), head(point)];
       return [mix(a[0], b[0], weight), mix(a[1], b[1], weight)];
+    };
+    /** How far a point lies ahead of the middle and above it, measured along the tilted body. */
+    const along = ([x, y]) => {
+      const [dx, dy] = [x - MIDDLE[0], y - MIDDLE[1]];
+      return [dx * cosine(pitch) - dy * sine(pitch), -dx * sine(pitch) - dy * cosine(pitch)];
+    };
+    // The head turns less than the body, which leaves a dip at the nape and a hump behind it. One arch from the hat to the tail replaces both.
+    const edge = BACK_POINTS.map((point) => along(bent(point)));
+    const [[front, high], [rear]] = [edge[0], edge[edge.length - 1]];
+    const heights = edge.map(([f, u]) => {
+      const t = (f - rear) / (front - rear);
+      return [f, mix(1, (mix(BACK_END, high, t) + BACK_CURVE * 4 * t * (1 - t)) / u, leant)];
+    });
+    const stretch = (f) => {
+      const i = heights.findIndex(([at]) => at <= f);
+      if (i === 0) return 1;
+      if (i < 0) return heights[heights.length - 1][1];
+      const [[a, from], [b, to]] = [heights[i - 1], heights[i]];
+      return mix(from, to, (f - a) / (b - a));
+    };
+    // Only the upper half stretches, so the belly keeps its shape.
+    const whole = (point) => {
+      const [x, y] = bent(point);
+      const [f, u] = along([x, y]);
+      const lift = Math.max(0, u) * (stretch(f) - 1);
+      return [x - lift * sine(pitch), y - lift * cosine(pitch)];
     };
     return { body, head, whole, headTransform: `translate(${neck.map((value) => value.toFixed(2)).join(' ')}) rotate(${facing.toFixed(2)}) translate(${-NECK[0]} ${-NECK[1]})` };
   }
@@ -280,8 +317,8 @@
     }
   }
 
-  /** The long flight feathers are hidden in the perched drawing. They end in a round tip, so an open wing has a smooth edge. */
-  const VANE = 'M-3 0C-11 24 -19 82 -19 142C-19 180 -11 200 1 200C13 200 20 180 20 140C20 82 11 24 3 0Z';
+  /** The long flight feathers are hidden in the perched drawing. They narrow to a soft tip, and the web behind them keeps the edge of an open wing whole. */
+  const VANE = 'M-3 0C-11 24 -19 78 -19 128C-19 168 -12 195 1 200C13 195 20 168 20 126C20 78 11 24 3 0Z';
 
   /** A feather from the perched robin, with its own soft shadow. */
   function feather(source, tone, palette, d = source.lastElementChild.getAttribute('d')) {
@@ -308,7 +345,7 @@
     }
     for (let i = 8; i >= 0; i--) {
       const t = i / 8;
-      list.push([false, 3 + i % 3, mix(-6, wrist[0], t), mix(-4, wrist[1], t), mix(-10, 16, t), mix(142, 172, t), 1.05]);
+      list.push([false, 3 + i % 3, mix(-6, wrist[0], t), mix(-4, wrist[1], t), mix(-10, 16, t), mix(94, 172, Math.sin(t * 2)), 1.05]);
     }
     const row = (count, tone, lift, from, to, width, fanned) => {
       for (let i = count - 1; i >= 0; i--) {
@@ -317,12 +354,12 @@
         list.push([t >= 0.7, tone + (i * 5 + count) % 3, along, back + lift * mix(1, 0.72, t), mix(-8, 14 + fanned * spread, t * t), mix(from, to, t), width]);
       }
     };
-    row(12, 5, 6, 104, 92, 1.05, 44);
-    row(12, 7, 16, 80, 66, 1, 36);
+    row(12, 5, 6, 76, 94, 1.05, 44);
+    row(12, 7, 16, 62, 68, 1, 36);
     row(11, 8, 27, 60, 48, 0.95, 28);
     row(11, 9, 37, 42, 34, 0.85, 20);
     // These lie along the back and hide where the wing meets it.
-    for (let i = 0; i < 5; i++) list.push([false, 7 + i % 4, -14 + i * 9, 26 + i * 3, -14 + i * 5, 92 - i * 7, 1.05]);
+    for (let i = 0; i < 5; i++) list.push([false, 7 + i % 4, -14 + i * 9, 26 + i * 3, -14 + i * 5, 78 - i * 5, 1.05]);
     return { list, wrist, tip };
   }
 
@@ -503,7 +540,9 @@
     const clear = 0.75 * Math.max(0, sign * sy * cy) * smooth((Math.abs(cy) - 0.5) / 0.3) * (1 - dusk);
     // Gliding wings reach further out, with the hands swept back from the wrist.
     const longer = wingSize * (1 + 0.28 * dusk);
-    const swept = [SWEEP[0] - 0.08 * dusk, SWEEP[1] + 0.22 * dusk + flex];
+    // A level wing points at the viewer and would look like a box, so the arm slants back and the hand bends further back at the wrist.
+    const bent = WRIST_BEND * cy * cy * cosine(joints[2]) ** 2 * (1 - dusk) * (1 - fold);
+    const swept = [SWEEP[0] - 0.08 * dusk + 0.2 * bent, SWEEP[1] + 0.22 * dusk + flex + 0.8 * bent];
     const outAt = (along) => {
       const angle = angleAt(along);
       return place(-(mix(...swept, past(wrist[0], along)) + clear + raised * Math.max(0, sine(angle)) + FORWARDS * Math.min(0, sine(angle))) * longer, sine(angle) * longer, sign * cosine(angle) * longer);
