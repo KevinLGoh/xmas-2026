@@ -21,7 +21,6 @@
    * In each pose, x moves the body along the branch and steps move the feet. The two must stay close for the legs to reach.
    */
 
-  /** Bobs and taps each foot in turn. Each tap lands on a beat, with the weight already over the other foot. */
   function tapping() {
     const taps = 6;
     return {
@@ -47,7 +46,6 @@
     };
   }
 
-  /** Steps along the branch and back, one foot at a time, with the other foot closing up behind it. */
   function shuffle() {
     const walk = [[1, 32], [0, 32], [0, 0], [1, 0], [0, -30], [1, -30], [1, 0], [0, 0]];
     return {
@@ -78,7 +76,6 @@
     };
   }
 
-  /** Hops forward, glides backwards past the starting place while the feet pretend to walk on, then hops home. */
   function moonwalk() {
     const hops = [[0, 0, 50, 30], [1, 50, 100, 30], [8, -20, 0, 20]];
     const from = 3;
@@ -107,7 +104,6 @@
         const part = glide - beat;
         const steps = [x, x];
         const lifts = [0, 0];
-        // One foot slides back flat while the other stays put with its heel up, then they swap.
         steps[beat % 2] += stride * (0.5 - smooth(part)) * ease;
         steps[1 - (beat % 2)] += stride * (part - 0.5) * ease;
         lifts[1 - (beat % 2)] = 8 * Math.sin(Math.PI * part) * ease;
@@ -129,7 +125,6 @@
     };
   }
 
-  /** Beats both wings in time while bouncing. */
   function wingDance() {
     const beats = 6;
     return {
@@ -262,7 +257,6 @@
   }
 
 
-  /** The furrows that sliding feet leave in the snow, and the little bank pushed up behind them. They fill in again after the dance. */
   function makeTracks() {
     const make = (parent, tag, attributes) => {
       const element = document.createElementNS(SVG, tag);
@@ -311,11 +305,15 @@
       const size = smooth((high - low) / 80);
       const [wide, tall] = [32 * size, 11 * size];
       const left = low - 14 - wide;
-      bank.setAttribute('d', `M${left} ${groundAt(low - 14) + 5}q${wide * 0.35} ${-tall * 0.5} ${wide * 0.6} ${-tall * 0.75}q${wide * 0.25} ${-tall * 0.5} ${wide * 0.6} ${-tall * 0.2}q${wide * 0.35} 0 ${wide * 0.8} ${tall * 0.95}Z`);
+      bank.setAttribute('d', [
+        `M${left} ${groundAt(low - 14) + 5}`,
+        `q${wide * 0.35} ${-tall * 0.5} ${wide * 0.6} ${-tall * 0.75}`,
+        `q${wide * 0.25} ${-tall * 0.5} ${wide * 0.6} ${-tall * 0.2}`,
+        `q${wide * 0.35} 0 ${wide * 0.8} ${tall * 0.95}Z`,
+      ].join(''));
     }
 
     return {
-      /** Marks how far back a foot has slid. */
       slide(foot, x) {
         const track = feet[foot];
         if (track.reached === null) track.low = track.high = track.reached = x;
@@ -359,7 +357,6 @@
       }
       tracks?.update(dt);
 
-      // The tip hangs from a soft spring, so it trails behind the head and keeps swinging after it stops.
       const pull = moves.head * 1.5 - moves.y * 1.6 + (moves.height ?? 0) * 0.08 + (moves.spin ?? 0) * 0.12;
       tip.speed += (-150 * (tip.angle - pull) - 9 * tip.speed) * dt;
       tip.angle += tip.speed * dt;

@@ -21,9 +21,8 @@
   const fir = document.getElementById('fir');
   const SVG = 'http://www.w3.org/2000/svg';
   const offsetAt = (bend, x) => bend * (x / LENGTH) ** 2;
-  const clamp = (value, limit) => Math.max(-limit, Math.min(limit, value));
+  const limitTo = (value, limit) => Math.max(-limit, Math.min(limit, value));
 
-  /** Snow resting on a sprig: the strokes already drawn on the needles, plus soft lumps along the top of the stem. */
   function layClumps(group, strokes) {
     const add = (tag, attributes, clump) => {
       const element = document.createElementNS(SVG, tag);
@@ -88,7 +87,7 @@
     for (const sprig of sprigs) {
       if (!sprig.bend && !sprig.speed) continue;
       sprig.speed += (-STIFFNESS * sprig.bend - DAMPING * sprig.speed) * elapsed;
-      sprig.bend = clamp(sprig.bend + sprig.speed * elapsed, MAX_BEND);
+      sprig.bend = limitTo(sprig.bend + sprig.speed * elapsed, MAX_BEND);
       if (Math.abs(sprig.bend) < 0.05 && Math.abs(sprig.speed) < 0.5) sprig.bend = sprig.speed = 0;
       else moving = true;
       draw(sprig);
@@ -97,7 +96,7 @@
   }
 
   function push(sprig, amount) {
-    sprig.speed = clamp(sprig.speed + amount, MAX_SPEED);
+    sprig.speed = limitTo(sprig.speed + amount, MAX_SPEED);
     if (!frame) {
       lastTime = performance.now();
       frame = requestAnimationFrame(step);
@@ -116,7 +115,6 @@
     }
   }
 
-  /** Swaps a resting clump for a flake of the same size, place and angle, so the snow visibly comes off the branch. */
   function drop(sprig, clump) {
     const matrix = sprig.group.getScreenCTM();
     const box = card.getBoundingClientRect();

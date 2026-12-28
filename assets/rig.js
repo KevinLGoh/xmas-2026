@@ -10,8 +10,8 @@
   const WING_ROOT = [530, 520];
   const TIP_BEND = [450, 610];
   const HIPS = [636, 834];
-  const CHEST_SWELL = 4.5; // Just under 1% of the width of the body.
-  const WING_SWELL = 0.3; // How much of that the wing follows.
+  const CHEST_SWELL = 4.5;
+  const WING_SWELL = 0.3; // As a share of the chest swell.
   const NECK_FILL = 0.94; // For each degree that a sunken head is tipped forwards.
   const LEG_OFFSET = 12; // The legs are drawn 12 units higher up their own layer than the body is.
   const MIDDLE = [630, 640];
@@ -38,7 +38,7 @@
   }
 
   /** Splits a path into its absolute points and the text between them. Relative commands follow the point before them. */
-  function readPath(element, cut = false) {
+  function readOutline(element, cut = false) {
     const d = element.getAttribute('d');
     const text = [''];
     const points = [];
@@ -87,7 +87,7 @@
     });
   }
 
-  function writePath({ element, text, points }, move) {
+  function writeOutline({ element, text, points }, move) {
     let d = text[0];
     points.forEach((point, i) => {
       const [x, y] = move(point, i);
@@ -104,7 +104,7 @@
     const large = [];
     const small = [];
     for (const element of elements) {
-      const path = readPath(element);
+      const path = readOutline(element);
       const turns = path.points.some(weight);
       const pushed = pushes.map((push) => path.points.some((point) => push(point).some(Boolean)));
       if (!turns && !pushed.includes(true)) continue;
@@ -113,7 +113,7 @@
       const size = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
       // A single small feather can turn whole, which is much cheaper than rewriting its outline.
       if (size < wholeBelow && !element.hasAttribute('transform')) small.push({ element, turns, pushed, weight: weight(path.points[0]), from: path.points[0] });
-      else large.push({ ...readPath(element, true), turns, pushed });
+      else large.push({ ...readOutline(element, true), turns, pushed });
     }
     const shift = (point, amounts) => pushes.reduce(([x, y], push, i) => {
       if (!amounts[i]) return [x, y];
@@ -133,7 +133,7 @@
       const changed = ({ turns, pushed }) => !moved || (turned && turns) || pushed.some((reached, i) => reached && differs[i]);
       for (const path of large.filter(changed)) {
         if (moved) {
-          writePath(path, (point) => {
+          writeOutline(path, (point) => {
             const [x, y] = turn(point, degrees * weight(point), pivot);
             const [dx, dy] = shift(point, amounts);
             return [x + dx, y + dy];
@@ -151,7 +151,11 @@
   const tipWeight = ([x]) => smooth((470 - x) / 150);
 
   /** The three long feathers at the tip of the wing, from the lowest to the highest, and which way each one opens. */
-  const LONG_FEATHERS = [{ middle: [370, 717], root: [428, 698], way: -1 }, { middle: [340, 703], root: [391, 675], way: 0 }, { middle: [310, 690], root: [353, 657], way: 1 }];
+  const LONG_FEATHERS = [
+    { middle: [370, 717], root: [428, 698], way: -1 },
+    { middle: [340, 703], root: [391, 675], way: 0 },
+    { middle: [310, 690], root: [353, 657], way: 1 },
+  ];
 
   /** Draws the blunt end of the wing back a little, so it never shows between the long feathers once they open. */
   function tuckEnd([x, y], spread) {
@@ -160,7 +164,6 @@
     return [TIP_BEND[0] + dx * kept, TIP_BEND[1] + dy * kept];
   }
 
-  /** Finds the long feather that each point of a path belongs to, if any. One path can hold several feathers. */
   function feathersOf({ text, points }, place) {
     const shapes = [];
     points.forEach((point, i) => {
@@ -174,7 +177,6 @@
     });
   }
 
-  /** Lets the outer part of a wing hang and spreads its long feathers, together with the clip path that gives it its outline. */
   function makeTips(wing, clip) {
     const paths = [];
     for (const element of [clip, ...wing.querySelectorAll('path')]) {
@@ -186,7 +188,7 @@
       }
       const { a, b, c, d, e, f } = matrix;
       const place = ([x, y]) => [a * x + c * y + e, b * x + d * y + f];
-      const path = readPath(element, element === clip || element.parentNode.matches('.wing'));
+      const path = readOutline(element, element === clip || element.parentNode.matches('.wing'));
       if (!path.points.some((point) => tipWeight(place(point)))) continue;
       const size = a * d - b * c;
       const back = ([x, y]) => [(d * (x - e) - c * (y - f)) / size, (a * (y - f) - b * (x - e)) / size];
@@ -204,16 +206,14 @@
       if (droop === last[0] && spread === last[1]) return;
       last = [droop, spread];
       for (const { path, move } of paths) {
-        if (droop || spread) writePath(path, move(droop, spread));
+        if (droop || spread) writeOutline(path, move(droop, spread));
         else path.element.setAttribute('d', path.d);
       }
     };
   }
 
   const headWeight = ([, y]) => smooth((530 - y) / 110);
-  /** The front of the neck fills out as the head tips into it. */
   const neckFill = ([x, y]) => [smooth((x - 680) / 110) * smooth(1 - Math.abs(y - 465) / 90), 0];
-  /** The head sinks between the shoulders. */
   const headSink = ([, y]) => [0, smooth((690 - y) / 270)];
   /** A breath swells the chest and the front of the belly outwards. It never reaches the head, the back, the tail or the hips. */
   function chestSwell([x, y]) {
@@ -247,8 +247,13 @@
   /** Reading every path takes a moment, so it waits until the first breath or movement needs it. */
   function makeRig() {
     const farWing = makeFarWing();
-    const shank = (left) => $$('.shanks path').map(readPath).filter(({ points }) => (points[0][0] < 640) === left);
-    const leg = (side, hip, joint, foot) => ({ hip, joint, foot, paths: shank(side === 'left'), feet: $$(`.foot-${side}`).map((element) => ({ element, base: element.getAttribute('transform'), bendToes: makeBend([...element.querySelectorAll('path')], [0, 0], toeWeight, 0) })) });
+    const shank = (left) => $$('.shanks path').map(readOutline).filter(({ points }) => (points[0][0] < 640) === left);
+    const footPart = (element) => ({
+      element,
+      base: element.getAttribute('transform'),
+      bendToes: makeBend([...element.querySelectorAll('path')], [0, 0], toeWeight, 0),
+    });
+    const leg = (side, hip, joint, foot) => ({ hip, joint, foot, paths: shank(side === 'left'), feet: $$(`.foot-${side}`).map(footPart) });
     return {
       bendNeck: makeBend($$('#robin path, #breast path, .plumage path, .hat-shadow path'), NECK, headWeight, 50, [neckFill, headSink, chestSwell]),
       bendHat: makeBend($$('#crown path, .crown path'), HAT_FOLD, hatWeight),
@@ -296,11 +301,12 @@
     if (tucked) rig.tuck.outline.setAttribute('transform', `translate(0 ${MIDDLE_OFFSET}) ${move}`);
   }
 
-  /** Opens the tail by turning each feather about its own root, the outer ones most. */
   function fanTail(degrees) {
     if (degrees === rig.fan) return;
     rig.fan = degrees;
-    rig.tailFeathers.forEach(({ element, base }, i) => element.setAttribute('transform', degrees ? `${base} rotate(${((i - 2) / 2 * degrees).toFixed(2)})` : base));
+    rig.tailFeathers.forEach(({ element, base }, i) => {
+      element.setAttribute('transform', degrees ? `${base} rotate(${((i - 2) / 2 * degrees).toFixed(2)})` : base);
+    });
   }
 
   /** The foot stays where it is told, the hip follows the body, and the joint between them folds backwards. */
@@ -320,7 +326,7 @@
     const upperTurn = bend(hip, joint, top, knee);
     const lowerTurn = bend(joint, foot, knee, end);
     for (const path of paths) {
-      writePath(path, (point) => {
+      writeOutline(path, (point) => {
         const a = turn(point, upperTurn, hip);
         const b = turn(point, lowerTurn, foot);
         const down = smooth((point[1] - joint[1] + 9) / 18);
@@ -341,11 +347,14 @@
     return GROUND[i] + (GROUND[i + 1] - GROUND[i]) * (place - i);
   }
 
-  /** How much higher or lower the branch is once a foot has moved along it. */
   const climb = (i, along) => groundAt(FOOT_X[i] + along) - groundAt(FOOT_X[i]);
 
   /** Raised feathers make the robin rounder, from the hips up so the feet stay put. */
-  const fluff = (puff, offset) => (puff ? ` translate(${HIPS[0]} ${HIPS[1] + offset}) scale(${(1 + 0.055 * puff).toFixed(5)} ${(1 + 0.025 * puff).toFixed(5)}) translate(${-HIPS[0]} ${-HIPS[1] - offset})` : '');
+  function fluff(puff, offset) {
+    if (!puff) return '';
+    const scale = `scale(${(1 + 0.055 * puff).toFixed(5)} ${(1 + 0.025 * puff).toFixed(5)})`;
+    return ` translate(${HIPS[0]} ${HIPS[1] + offset}) ${scale} translate(${-HIPS[0]} ${-HIPS[1] - offset})`;
+  }
 
   let idleBreath = 0;
   let idleSwell = 0;
@@ -377,20 +386,30 @@
     drawBreath();
   }
 
-  function pose({ x, y: bob, lean, head, tail, hat, lifts, wing = 0, farWing = wing, tips = [[0, 0], [0, 0]], across = 0, height = 0, spin = 0, tuck = 0, fold = 0, folds = [fold, fold], curls = [0, 0], askew = 0, steps = [0, 0], tucked = false, fan = 0, sink = 0, puff = 0, breath = 0 }) {
+  function pose({
+    x, y: bob, across = 0, height = 0, spin = 0,
+    lean, puff = 0, breath = 0,
+    head, sink = 0, hat, askew = 0,
+    tail, fan = 0,
+    wing = 0, farWing = wing, tips = [[0, 0], [0, 0]],
+    lifts, steps = [0, 0], tuck = 0, tucked = false, fold = 0, folds = [fold, fold], curls = [0, 0],
+  }) {
     const y = bob + (climb(0, x) + climb(1, x)) / 2;
-    const fly = (offset) => (across || height || spin % 360 ? `translate(${across.toFixed(2)} ${(-height).toFixed(2)}) rotate(${spin.toFixed(2)} ${MIDDLE[0]} ${MIDDLE[1] + offset})` : '');
+    const fly = (offset) => {
+      if (!across && !height && !(spin % 360)) return '';
+      return `translate(${across.toFixed(2)} ${(-height).toFixed(2)}) rotate(${spin.toFixed(2)} ${MIDDLE[0]} ${MIDDLE[1] + offset})`;
+    };
     for (const { element, base } of rig.legLayers) element.setAttribute('transform', `${base} ${fly(MIDDLE_OFFSET)}`);
     const settled = `translate(${x.toFixed(2)} ${y.toFixed(2)}) rotate(${lean.toFixed(3)} ${HIPS})${fluff(puff, 0)}`;
     body.setAttribute('transform', `${bodyBase} ${fly(0)} ${settled}`);
     tuckLegs(tucked, settled);
     fanTail(fan);
-    rig.thighs.setAttribute('transform', `translate(${x.toFixed(2)} ${y.toFixed(2)}) rotate(${lean.toFixed(3)} ${HIPS[0]} ${HIPS[1] + LEG_OFFSET})${fluff(puff, LEG_OFFSET)}`);
+    const thighTurn = `rotate(${lean.toFixed(3)} ${HIPS[0]} ${HIPS[1] + LEG_OFFSET})`;
+    rig.thighs.setAttribute('transform', `translate(${x.toFixed(2)} ${y.toFixed(2)}) ${thighTurn}${fluff(puff, LEG_OFFSET)}`);
     rig.legs.forEach((leg, i) => poseLeg(leg, { x, y, lean }, steps[i], lifts[i] + tuck - climb(i, steps[i]), folds[i]));
     rig.legs.forEach(({ feet: [back, front] }, i) => {
       if (rig.curls[i] === curls[i]) return;
       rig.curls[i] = curls[i];
-      // The back toe closes towards the front ones, like a hand.
       back.bendToes(-curls[i]);
       front.bendToes(curls[i]);
     });
@@ -398,7 +417,11 @@
     // Without the fill, a head tipped into the chest folds the outline under the beak into a sharp dent.
     const swell = swellOf(breath + idleBreath);
     rig.bendNeck(head, [NECK_FILL * Math.max(0, head) * smooth(sink / 20), sink, swell]);
-    for (const element of rig.head) element.setAttribute('transform', `${sink ? `translate(0 ${sink.toFixed(2)}) ` : ''}rotate(${head.toFixed(3)} ${NECK})${askew && element.matches('.hat') ? ` rotate(${askew.toFixed(2)} ${HAT_BASE})` : ''}`);
+    const sunk = sink ? `translate(0 ${sink.toFixed(2)}) ` : '';
+    for (const element of rig.head) {
+      const crooked = askew && element.matches('.hat') ? ` rotate(${askew.toFixed(2)} ${HAT_BASE})` : '';
+      element.setAttribute('transform', `${sunk}rotate(${head.toFixed(3)} ${NECK})${crooked}`);
+    }
     const [sx, sy] = turn(SHOULDER, head * headWeight(SHOULDER), NECK);
     const follow = `translate(${(sx - SHOULDER[0] + WING_SWELL * swell).toFixed(2)} ${(sy - SHOULDER[1]).toFixed(2)})`;
     for (const element of [rig.wing, rig.wingShadow]) element.setAttribute('transform', `${follow} rotate(${wing.toFixed(2)} ${WING_ROOT})`);
@@ -406,7 +429,8 @@
     // The far wing waits behind the body and opens a little later, so its tip never shows beside the near one.
     const out = smooth((farWing - 10) / 24);
     rig.farWing.setAttribute('display', farWing > 10 ? 'inline' : 'none');
-    rig.farWing.setAttribute('transform', `${follow} translate(${(100 - 70 * out).toFixed(1)} ${(10 - 10 * out).toFixed(1)}) rotate(${(farWing * 1.5 * out).toFixed(2)} ${WING_ROOT})`);
+    const farPlace = `translate(${(100 - 70 * out).toFixed(1)} ${(10 - 10 * out).toFixed(1)})`;
+    rig.farWing.setAttribute('transform', `${follow} ${farPlace} rotate(${(farWing * 1.5 * out).toFixed(2)} ${WING_ROOT})`);
     rig.tips.forEach((bend, i) => bend(...tips[i]));
     rig.tail.setAttribute('transform', `rotate(${tail.toFixed(3)} ${TAIL_ROOT})`);
     rig.bendHat(hat);
@@ -441,7 +465,6 @@
     }
   }
 
-  /** A few flecks hop up from the snow around the foot, then fall past the branch. Sprayed ones fly higher, behind the heel. */
   function kickSnow(foot, count, sprayed = false) {
     const { feet } = rig.legs[foot];
     const matrix = feet[feet.length - 1].element.getScreenCTM();
