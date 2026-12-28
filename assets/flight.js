@@ -43,7 +43,14 @@
     relieved: { song: [{ at: 0, length: 130, from: 3700, peak: 4800, to: 3600 }, { at: 190, length: 300, from: 4300, peak: 4500, to: 2500 }], loudness: 0.07 },
   };
 
-  /** Seconds since touchdown, the angles of the shoulder, elbow and wrist, how far the wrist bends, how open and twisted the wing is, and how far it has folded. */
+  /*
+   * Each table below holds moments in time, one per row. The first column is always the time in seconds,
+   * and the object before the table names the others.
+   */
+
+  /** The angles of the shoulder, elbow and wrist, how far the wrist bends, how open and twisted the wing is, and how far it has folded. */
+  const FOLDING_COLUMNS = { flap: 1, fore: 2, hand: 3, flex: 4, spread: 5, twist: 6, fold: 7 };
+  /** Timed from touchdown. */
   const FOLDING = [
     [0, 50, 48, 38, 0, 0.96, 18, 0],
     [0.15, 53, 52, 44, 0, 0.96, 18, 0],
@@ -55,7 +62,9 @@
   ];
   const FAR_LAG = 0.05; // The far wing follows the near one a little later.
 
-  /** Seconds since touchdown, how far the body leans back, and how far the feet reach ahead of it and are drawn up under it. */
+  /** How far the body leans back, and how far the feet reach ahead of it and are drawn up under it. */
+  const REACHING_COLUMNS = { lean: 1, ahead: 2, drawnUp: 3 };
+  /** Timed from touchdown. */
   const REACHING = [
     [-0.8, 0, 4, 50],
     [-0.65, -3.5, 5, 48],
@@ -66,7 +75,9 @@
     [0, -6, 10, 0],
   ];
 
-  /** Seconds since touchdown, and the lean, the way still to go and the drop of the body once the feet are held by the branch. The first row carries on the speed of the approach. */
+  /** The lean, the way still to go and the drop of the body once the feet are held by the branch. */
+  const SETTLING_COLUMNS = { lean: 1, x: 2, y: 3 };
+  /** Timed from touchdown. The first row carries on the speed of the approach. */
   const SETTLING = [
     [-0.04, -6.6, -10.6, -3.6],
     [0, -6, -10, 0],
@@ -80,7 +91,9 @@
     [1.2, 0, 0, 0],
   ];
 
-  /** Seconds since touchdown, how far the toes are closed, and how far the foot tips down. They start off curled up, open slowly on the way in and close as soon as they touch. */
+  /** How far the toes are closed, and how far the foot tips down. */
+  const GRIPPING_COLUMNS = { curl: 1, turned: 2 };
+  /** Timed from touchdown. The toes start off curled up, open slowly on the way in and close as soon as they touch. */
   const GRIPPING = [
     [-0.8, 70, 0],
     [-0.65, 66, 0],
@@ -118,7 +131,9 @@
   /** Slows down smoothly towards a limit instead of stopping dead at it. */
   const rubber = (value, limit) => limit * Math.tanh(value / limit);
 
-  /** Seconds since take-off began, where the robin is, its size, which way it faces and how far its nose is up and how it banks. */
+  /** Where the robin is, its size, which way it faces, how far its nose is up and how it banks. */
+  const ROUTE_COLUMNS = { x: 1, y: 2, scale: 3, yaw: 4, pitch: 5, roll: 6 };
+  /** Timed from the start of the take-off. */
   const ROUTE = [
     [0.95, 598, 408, 0.97, 8, 6, 4],
     [1.3, 696, 368, 0.76, 30, -8, 10],
@@ -134,24 +149,37 @@
     [8.4, 420, 402, 0.9, 353, 24, -1],
   ];
 
-  /** Seconds before touchdown and what is left of the way then. It gets shorter ever more slowly, so the robin floats in instead of dropping. */
-  const APPROACH = [0.8, 0.6, 0.4, 0.2, 0].map((left) => [TOUCHDOWN - left, PERCH[0] - 10 - 15 * left - 50 * left ** 2, PERCH[1] - 90 * left - 37.5 * left ** 2, 1, 360, UPRIGHT, 0]);
+  /**
+   * The end of the route, worked out from the seconds left before touchdown.
+   * The way gets shorter ever more slowly, so the robin floats in instead of dropping.
+   */
+  const APPROACH = [0.8, 0.6, 0.4, 0.2, 0].map((left) => {
+    const x = PERCH[0] - 10 - 15 * left - 50 * left ** 2;
+    const y = PERCH[1] - 90 * left - 37.5 * left ** 2;
+    return [TOUCHDOWN - left, x, y, 1, 360, UPRIGHT, 0];
+  });
 
-  /** A smooth curve through one column of the route. */
-  function follow(route, t, column, read = (value) => value) {
+  /** A smooth curve through one column of a table. */
+  function followCurve(table, t, column, read = (value) => value) {
     let i = 0;
-    while (i < route.length - 2 && t > route[i + 1][0]) i++;
-    const value = (k) => read(route[k][column]);
+    while (i < table.length - 2 && t > table[i + 1][0]) i++;
+    const value = (k) => read(table[k][column]);
     const slope = (k) => {
       const a = Math.max(0, k - 1);
-      const b = Math.min(route.length - 1, k + 1);
-      return (value(b) - value(a)) / (route[b][0] - route[a][0]);
+      const b = Math.min(table.length - 1, k + 1);
+      return (value(b) - value(a)) / (table[b][0] - table[a][0]);
     };
-    const span = route[i + 1][0] - route[i][0];
-    const u = clamp((t - route[i][0]) / span, 0, 1);
+    const span = table[i + 1][0] - table[i][0];
+    const u = clamp((t - table[i][0]) / span, 0, 1);
     const [u2, u3] = [u * u, u * u * u];
     return (2 * u3 - 3 * u2 + 1) * value(i) + (u3 - 2 * u2 + u) * span * slope(i) + (3 * u2 - 2 * u3) * value(i + 1) + (u3 - u2) * span * slope(i + 1);
   }
+
+  /** Reads every named column of a table at one moment. */
+  const readAt = (table, columns, t) => Object.fromEntries(Object.entries(columns).map(([name, column]) => [name, followCurve(table, t, column)]));
+
+  /** Reads one named column of the route that the robin is flying. */
+  const routeAt = (t, name, read) => followCurve(act.route, t, ROUTE_COLUMNS[name], read);
 
   let act = null;
 
@@ -177,6 +205,22 @@
       nextChirp: 0,
       beat: 0,
       cues: [],
+      /** Shaken hard before it was let go, so it will meet the sleigh. */
+      shaken: false,
+      /** Where the robin was let go. */
+      from: null,
+      landed: false,
+      route: null,
+      /** The latest pose of the flight drawing. */
+      air: null,
+      /** The hat's swing behind the flying robin. */
+      swing: 0,
+      /** Wing beats per second on the way in, set once so that a beat ends at touchdown. */
+      hurry: null,
+      /** How often the sleigh bells have shaken. */
+      bells: 1,
+      /** On the way home after the collision. */
+      back: false,
     };
     requestAnimationFrame(step);
   }
@@ -226,14 +270,14 @@
   /** Each joint starts later than the one before it, so the wing folds from the shoulder to the tip. */
   function foldingWings(since) {
     const s = clamp(since, 0, 0.85);
-    const [flap, fore, hand, flex, spread, twist, fold] = [1, 2, 3, 4, 5, 6, 7].map((column) => follow(FOLDING, s, column));
+    const { flap, fore, hand, flex, spread, twist, fold } = readAt(FOLDING, FOLDING_COLUMNS, s);
     return { flap, fore, hand, flex, spread: clamp(spread, 0.1, 1), twist, fold: clamp(fold, 0, 1) };
   }
 
   function foldWings(since, beaten) {
     // The last beat dies away while the wings already start to come down.
     const beating = (wings) => {
-      for (const [i, joint] of ['flap', 'fore', 'hand'].entries()) wings[joint] += beaten[joint] - FOLDING[0][i + 1];
+      for (const joint of ['flap', 'fore', 'hand']) wings[joint] += beaten[joint] - FOLDING[0][FOLDING_COLUMNS[joint]];
       return wings;
     };
     showWings(beating(foldingWings(since)), smooth((since - 0.4) / 0.46), beating(foldingWings(since - FAR_LAG)));
@@ -354,7 +398,7 @@
 
   /** The wings follow one rhythm from opening on the branch to folding there again, whichever drawing shows them. */
   function beatWings(t, dt) {
-    const distant = smooth((0.5 - Math.exp(follow(act.route, t, 3, Math.log))) / 0.34);
+    const distant = smooth((0.5 - Math.exp(routeAt(t, 'scale', Math.log))) / 0.34);
     // Far away the robin beats its wings in short bursts and glides in between.
     const cruise = act.back ? 0 : pulse(t, 3.4, 6.2, 0.3) * (1 - panic(t));
     const beating = (1 - cruise * smooth(0.5 + 2.2 * wave(t * 0.92 - 0.02))) * (1 - smooth((t - TOUCHDOWN + 0.28) / 0.5));
@@ -382,7 +426,7 @@
     const at = (angle) => mix(angle, -60, down);
     // A deeper push shows the wing tips below the round belly when only the outline can be seen.
     // Seen from behind, wings that hang down would look like a cloak, so there they stay further out.
-    const sideways = Math.sin(follow(act.route, t, 4) * Math.PI / 180) ** 4;
+    const sideways = Math.sin(routeAt(t, 'yaw') * Math.PI / 180) ** 4;
     const lifted = 10 * sideways + 32 * banking * (1 - sideways);
     const deeper = (swing) => swing * (1 + 0.4 * distant * (1 - sideways) * smooth(-swing * 2)) * (1 - 0.4 * Math.max(banking, sideways));
     return {
@@ -413,23 +457,23 @@
   const tailFan = (t) => 0.6 * smooth((t - 8.5) / 0.7) * (1 - smooth((t - TOUCHDOWN - 0.45) / 0.6));
 
   function airPose(t, dt, { stroke, pushing, beating, distant, cruise, braking, wings }) {
-    const at = (column, read) => follow(act.route, t, column, read);
-    const planned = Math.exp(at(3, Math.log));
+    const at = (name, read) => routeAt(t, name, read);
+    const planned = Math.exp(at('scale', Math.log));
     const scale = doomed() ? mix(planned, TINY * sleigh.depth(Math.max(0, MEET - t)), smooth((t - 1) / 1.7)) : planned;
     // The pose holds still while one drawing takes over from the other.
     const away = smooth((t - TAKE_OFF - FADE) / 0.34);
-    const yaw = at(4) * away;
-    const turning = (at(4) - follow(act.route, Math.max(TAKE_OFF, t - 0.05), 4)) / 0.05;
-    act.swing = mix(act.swing ?? 0, clamp(8 * stroke * beating - turning * 0.06, -20, 14), 1 - Math.exp(-dt * 9));
+    const yaw = at('yaw') * away;
+    const turning = (at('yaw') - routeAt(Math.max(TAKE_OFF, t - 0.05), 'yaw')) / 0.05;
+    act.swing = mix(act.swing, clamp(8 * stroke * beating - turning * 0.06, -20, 14), 1 - Math.exp(-dt * 9));
     const bob = scale * bobbing(t, { pushing, beating });
     return {
-      x: at(1),
-      y: at(2) + bob - cruise * (1 - beating) * -5,
+      x: at('x'),
+      y: at('y') + bob - cruise * (1 - beating) * -5,
       scale,
       yaw,
-      pitch: mix(UPRIGHT, at(5), 0.8 * away) + 3 * stroke * beating * (1 - distant) * away * smooth((HANDOVER - t) / 0.3),
+      pitch: mix(UPRIGHT, at('pitch'), 0.8 * away) + 3 * stroke * beating * (1 - distant) * away * smooth((HANDOVER - t) / 0.3),
       nod: act.head.at * (1 - smooth((t - TAKE_OFF - 2 * FADE) / 0.3)),
-      roll: at(6),
+      roll: at('roll'),
       ...wings,
       // The tail closes behind the body to fly straight. It opens to steer and to brake.
       fan: Math.max(0.02 + 0.16 * clamp(Math.abs(turning) / 90, 0, 1), tailFan(t), 0.5 * (1 - smooth((t - TAKE_OFF) / 0.3))),
@@ -442,7 +486,7 @@
       swing: (act.swing + 24 * (1 - 0.8 * braking)) * away * smooth((HANDOVER - t) / 0.4),
       askew: act.back ? CROOKED : 0,
       haze: smooth((0.88 - scale) / 0.74),
-      dusk: smooth((390 - Math.hypot(at(1) - MOON[0], at(2) - MOON[1])) / 130) * pulse(t, 2.6, 6.3, 0.9),
+      dusk: smooth((390 - Math.hypot(at('x') - MOON[0], at('y') - MOON[1])) / 130) * pulse(t, 2.6, 6.3, 0.9),
     };
   }
 
@@ -467,13 +511,14 @@
       act.route = plan();
       act.across.speed = act.height.speed = 0;
       // The take-off sets the real pose later in the same frame, so this one is never seen.
-      const [[, , ahead, drawnUp], [, curl, turned]] = [REACHING[0], GRIPPING[0]];
+      const { ahead, drawnUp } = readAt(REACHING, REACHING_COLUMNS, REACHING[0][0]);
+      const { curl, turned } = readAt(GRIPPING, GRIPPING_COLUMNS, GRIPPING[0][0]);
       posePerched({ steps: [ahead, ahead], lifts: [drawnUp, drawnUp], folds: [turned, turned], curls: [curl, curl] });
       art.curlLegs(prepare().legLayers);
     }
     if (doomed() && t > MEET - SLEIGH_SECONDS) {
       const near = clamp(1 - (MEET - t) / SLEIGH_SECONDS, 0, 1);
-      sleigh.approach(Math.max(0, MEET - t), [1, 2].map((column) => follow(act.route, MEET, column)));
+      sleigh.approach(Math.max(0, MEET - t), [routeAt(MEET, 'x'), routeAt(MEET, 'y')]);
       ring(near, dt * mix(4, 15, near ** 2));
       cue(PANIC_FROM, 'surprise', () => say('surprised'));
       if (t >= MEET) {
@@ -485,7 +530,7 @@
     if (t < TAKE_OFF + 2 * FADE) takeOff(t, dt);
     if (t >= TAKE_OFF && t < HANDOVER + 2 * FADE) {
       const air = airPose(Math.min(t, HANDOVER), dt, beat);
-      if (t > HANDOVER) Object.assign(air, landingSpot(t, beat), { lean: follow(REACHING, t - TOUCHDOWN, 1) });
+      if (t > HANDOVER) Object.assign(air, landingSpot(t, beat), { lean: followCurve(REACHING, t - TOUCHDOWN, REACHING_COLUMNS.lean) });
       act.air = air;
       art.show();
       art.draw(air);
@@ -501,7 +546,7 @@
 
   /** Shakes the bells each time another whole one has built up. */
   function ring(near, more) {
-    const before = act.bells ?? 1;
+    const before = act.bells;
     act.bells = before + more;
     if (Math.floor(act.bells) > Math.floor(before) || act.bells === 1 + more) sounds.play('bell', near);
   }
@@ -510,7 +555,8 @@
 
   function shakeScreen() {
     const knocks = [[0, 0], [-9, 5], [8, -6], [-6, -4], [5, 3], [-2, 1], [0, 0]];
-    for (const element of card.querySelectorAll('.scene, .message')) element.animate(knocks.map(([x, y]) => ({ transform: `translate(${x}px, ${y}px)` })), { duration: 380 });
+    const frames = knocks.map(([x, y]) => ({ transform: `translate(${x}px, ${y}px)` }));
+    for (const element of card.querySelectorAll('.scene, .message')) element.animate(frames, { duration: 380 });
   }
 
   /** The robin and the sleigh fall out of the sky, and for a while nothing happens at all. */
@@ -620,7 +666,7 @@
 
   /** The last stretch follows the same curve as the flight. */
   function landingSpot(t, beat) {
-    return { x: follow(act.route, t, 1), y: follow(act.route, t, 2) + bobbing(t, beat) };
+    return { x: routeAt(t, 'x'), y: routeAt(t, 'y') + bobbing(t, beat) };
   }
 
   /**
@@ -630,11 +676,11 @@
   function footing(t, beat) {
     const since = t - TOUCHDOWN;
     if (since >= 0) {
-      const [lean, x, y] = [1, 2, 3].map((column) => follow(SETTLING, Math.min(since, 1.1), column));
+      const { lean, x, y } = readAt(SETTLING, SETTLING_COLUMNS, Math.min(since, 1.1));
       act.across.speed = act.height.speed = act.across.at = act.height.at = 0;
       return { lean, x, y };
     }
-    const [lean, ahead, drawnUp] = [1, 2, 3].map((column) => follow(REACHING, since, column));
+    const { lean, ahead, drawnUp } = readAt(REACHING, REACHING_COLUMNS, since);
     const body = landingSpot(t, beat);
     act.across.at = body.x - PERCH[0] + ahead;
     act.height.at = PERCH[1] - body.y + drawnUp;
@@ -655,7 +701,7 @@
     const blended = t - HANDOVER - 1.5 * FADE;
     const brace = smooth(blended / 0.3) * (1 - smooth(since / 0.3));
     const balance = 1 - smooth((since - 0.7) / 0.35);
-    const [curl, turned] = [1, 2].map((column) => follow(GRIPPING, Math.min(since, 0.4), column));
+    const { curl, turned } = readAt(GRIPPING, GRIPPING_COLUMNS, Math.min(since, 0.4));
     // A quick shake of the head sets the hat straight again.
     const [size, from, to, rate, fixed] = act.back ? [8, 0.95, 1.8, 5, 1.8] : [4, 0.82, 1.24, 3.4, 0.8];
     const shaken = (time) => size * pulse(time, TOUCHDOWN + from, TOUCHDOWN + to, 0.14) * wave((time - TOUCHDOWN) * rate);
