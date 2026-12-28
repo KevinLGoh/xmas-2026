@@ -62,7 +62,14 @@
   }
 
   function jingle(at, level) {
-    for (const hertz of JINGLE) tone(at + Math.random() * 0.012, 'sine', [[0, hertz * between(0.97, 1.03)]], [[0, 0], [0.004, level * between(0.4, 1)], [between(0.1, 0.22), 0]]);
+    for (const hertz of JINGLE) {
+      tone(
+        at + Math.random() * 0.012,
+        'sine',
+        [[0, hertz * between(0.97, 1.03)]],
+        [[0, 0], [0.004, level * between(0.4, 1)], [between(0.1, 0.22), 0]],
+      );
+    }
   }
 
   const SOUNDS = {

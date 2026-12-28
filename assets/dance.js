@@ -311,7 +311,12 @@
       const size = smooth((high - low) / 80);
       const [wide, tall] = [32 * size, 11 * size];
       const left = low - 14 - wide;
-      bank.setAttribute('d', `M${left} ${groundAt(low - 14) + 5}q${wide * 0.35} ${-tall * 0.5} ${wide * 0.6} ${-tall * 0.75}q${wide * 0.25} ${-tall * 0.5} ${wide * 0.6} ${-tall * 0.2}q${wide * 0.35} 0 ${wide * 0.8} ${tall * 0.95}Z`);
+      bank.setAttribute('d', [
+        `M${left} ${groundAt(low - 14) + 5}`,
+        `q${wide * 0.35} ${-tall * 0.5} ${wide * 0.6} ${-tall * 0.75}`,
+        `q${wide * 0.25} ${-tall * 0.5} ${wide * 0.6} ${-tall * 0.2}`,
+        `q${wide * 0.35} 0 ${wide * 0.8} ${tall * 0.95}Z`,
+      ].join(''));
     }
 
     return {

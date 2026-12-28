@@ -35,7 +35,7 @@
   const flutter = { until: 0, strength: 0, phase: 0 };
   let mouthOpen = 0;
   let notes = [];
-  const clamp = (value, limit) => Math.max(-limit, Math.min(limit, value));
+  const limitTo = (value, limit) => Math.max(-limit, Math.min(limit, value));
 
   function matrixOf(element) {
     // Safari writes the combined matrix back to the element, and other scripts still need its original transform, so a copy is measured.
@@ -48,7 +48,16 @@
     const matrix = element.closest('.wing') ? matrixOf(element.parentNode).multiply(matrixOf(element)) : matrixOf(element);
     const root = matrix.transformPoint(new DOMPoint(0, 0));
     const middle = matrix.transformPoint(new DOMPoint(0, 60));
-    return { element, base: element.getAttribute('transform'), x: middle.x, y: middle.y, ux: (middle.x - root.x) / 60, uy: (middle.y - root.y) / 60, angle: 0, speed: 0 };
+    return {
+      element,
+      base: element.getAttribute('transform'),
+      x: middle.x,
+      y: middle.y,
+      ux: (middle.x - root.x) / 60,
+      uy: (middle.y - root.y) / 60,
+      angle: 0,
+      speed: 0,
+    };
   });
 
   let frame = 0;
@@ -94,7 +103,7 @@
     for (const feather of feathers) {
       if (!feather.angle && !feather.speed) continue;
       feather.speed += (-62 * feather.angle - 7 * feather.speed) * dt;
-      feather.angle = clamp(feather.angle + feather.speed * dt, MAX_RUFFLE);
+      feather.angle = limitTo(feather.angle + feather.speed * dt, MAX_RUFFLE);
       if (Math.abs(feather.angle) < 0.03 && Math.abs(feather.speed) < 0.3) feather.angle = feather.speed = 0;
       else busy = true;
       feather.element.setAttribute('transform', `${feather.base} rotate(${feather.angle.toFixed(2)})`);
@@ -115,7 +124,7 @@
     if (!dx && !dy) return;
     for (const feather of feathers) {
       const strength = closeness(feather, from, dx, dy, reach);
-      if (strength) feather.speed = clamp(feather.speed + (feather.ux * dy - feather.uy * dx) * strength * 5, 150);
+      if (strength) feather.speed = limitTo(feather.speed + (feather.ux * dy - feather.uy * dx) * strength * 5, 150);
     }
   }
 

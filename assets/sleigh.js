@@ -50,7 +50,9 @@
     return `${i ? 'L' : 'M'}${(Math.cos(angle) * reach).toFixed(1)} ${(Math.sin(angle) * reach).toFixed(1)}`;
   }).join('') + 'Z';
   const between = (a, b) => a + Math.random() * (b - a);
-  const place = (element, x, y, turn, size) => element.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${turn.toFixed(1)}) scale(${size.toFixed(3)})`);
+  const place = (element, x, y, turn, size) => {
+    element.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${turn.toFixed(1)}) scale(${size.toFixed(3)})`);
+  };
 
   let stage;
   let meet;
@@ -74,7 +76,9 @@
     const cloud = layer('<defs><radialGradient id="snow-puff"><stop offset="0" stop-color="#F8F5EC"/><stop offset=".55" stop-color="#F1F0E8" stop-opacity=".75"/><stop offset="1" stop-color="#E9ECE6" stop-opacity="0"/></radialGradient></defs>', '#trees');
     // Drawn first, so that both of them stand out against it during the freeze frame.
     const flash = layer(`<path d="${FLASH}" fill="#FBF7EA"/><path d="${FLASH}" fill="#F2D27C" transform="scale(.6) rotate(8)"/>`, '#trees');
-    const team = layer(`<g fill="${DARK}" stroke-linecap="round" stroke-linejoin="round"><path class="line" stroke-width="1.6"/>${TEAM.map(({ markup }) => `<g>${markup}</g>`).join('')}</g>`, '#trees');
+    const members = TEAM.map(({ markup }) => `<g>${markup}</g>`).join('');
+    const reinsMarkup = '<path class="line" stroke-width="1.6"/>';
+    const team = layer(`<g fill="${DARK}" stroke-linecap="round" stroke-linejoin="round">${reinsMarkup}${members}</g>`, '#trees');
     for (const line of team.querySelectorAll('.line')) {
       line.setAttribute('fill', 'none');
       line.setAttribute('stroke', DARK);
@@ -84,7 +88,13 @@
     const [reins, ...bodies] = harness.children;
     const legs = bodies.slice(1).map((deer) => [...deer.querySelectorAll('g > path')].filter((path) => path.parentNode !== deer));
     const loose = LOOSE.map(({ markup }) => add(markup, team));
-    const puffs = Array.from({ length: 13 }, (_, i) => ({ element: add('<circle r="60" fill="url(#snow-puff)"/>', cloud), x: CENTRE + (i - 6) * 45, rise: between(70, 150), size: between(0.8, 1.6), late: between(0, 0.22) }));
+    const puffs = Array.from({ length: 13 }, (_, i) => ({
+      element: add('<circle r="60" fill="url(#snow-puff)"/>', cloud),
+      x: CENTRE + (i - 6) * 45,
+      rise: between(70, 150),
+      size: between(0.8, 1.6),
+      late: between(0, 0.22),
+    }));
     return { cloud, team, harness, reins, bodies, legs, loose, puffs, flash, cap: bodies[0].querySelector('.cap'), burst: layer('', '.breath') };
   }
 
@@ -117,23 +127,40 @@
 
   /** Thrown up first, then down in a widening spiral, tumbling unevenly. */
   function thrown({ throwX, throwY, spin, sway }, [x, y], t) {
-    return { x: x + throwX * t + sway * Math.sin(t * 5) * smooth(t), y: y + throwY * t + GRAVITY / 2 * t * t, turn: spin * t + 38 * Math.sin(t * 6.5) * smooth(t * 2) };
+    return {
+      x: x + throwX * t + sway * Math.sin(t * 5) * smooth(t),
+      y: y + throwY * t + GRAVITY / 2 * t * t,
+      turn: spin * t + 38 * Math.sin(t * 6.5) * smooth(t * 2),
+    };
   }
 
   const sinking = (y) => 1 - smooth((y - TREETOPS) / 110);
 
   function scatter() {
     const [x, y] = [meet[0] - REACH, meet[1]];
+    const feather = `<path d="${FEATHER}" fill="#7A5A42"/><path d="M0 -11V14" stroke="#3E2A1E" stroke-width="1.2"/>`;
     const kinds = [
       { count: 12, markup: '<circle r="17" fill="#F6F3E9"/>', speed: [110, 280], life: [0.4, 0.8], size: [0.5, 1.2], fall: 0, puff: true },
-      { count: 18, markup: `<path d="${FEATHER}" fill="#7A5A42"/><path d="M0 -11V14" stroke="#3E2A1E" stroke-width="1.2"/>`, speed: [120, 360], life: [1.6, 2.4], size: [0.4, 0.8], fall: 60, drag: 2.2, sway: 16 },
+      { count: 18, markup: feather, speed: [120, 360], life: [1.6, 2.4], size: [0.4, 0.8], fall: 60, drag: 2.2, sway: 16 },
       { count: 26, markup: '<circle r="4" fill="#FBFAF2"/>', speed: [130, 400], life: [0.8, 1.4], size: [0.5, 1.3], fall: 190, drag: 1.2 },
       { count: 12, markup: `<path d="${STAR}" fill="#F2D27C"/>`, speed: [170, 380], life: [0.8, 1.3], size: [0.8, 1.6], fall: 40, drag: 1.7 },
     ];
     pieces = kinds.flatMap(({ count, markup, speed, life, size, ...kind }) => Array.from({ length: count }, (_, i) => {
       const angle = (i + Math.random() * 0.8) / count * 2 * Math.PI;
       const pace = between(...speed);
-      return { ...kind, element: add(markup, stage.burst), x, y, vx: Math.cos(angle) * pace, vy: Math.sin(angle) * pace - 30, life: between(...life), size: between(...size), turn: between(0, 360), spin: between(-260, 260), phase: between(0, 6) };
+      return {
+        ...kind,
+        element: add(markup, stage.burst),
+        x,
+        y,
+        vx: Math.cos(angle) * pace,
+        vy: Math.sin(angle) * pace - 30,
+        life: between(...life),
+        size: between(...size),
+        turn: between(0, 360),
+        spin: between(-260, 260),
+        phase: between(0, 6),
+      };
     }));
   }
 
@@ -204,7 +231,9 @@
       const peeping = smooth(seconds / 0.8);
       const duck = 26 * smooth((seconds - 1.2) / 0.25) * (1 - smooth(flight / 0.2));
       const x = 815 + 1100 * flight ** 1.6;
-      drive([x, mix(900, 765, peeping) + duck - 390 * smooth(flight * 1.1)], 0.85, seconds * (flight ? 1.3 : 0.4), 0.6, -14 * smooth(flight / 0.25) * (1 - smooth((flight - 0.5) / 0.5)));
+      const y = mix(900, 765, peeping) + duck - 390 * smooth(flight * 1.1);
+      const tilt = -14 * smooth(flight / 0.25) * (1 - smooth((flight - 0.5) / 0.5));
+      drive([x, y], 0.85, seconds * (flight ? 1.3 : 0.4), 0.6, tilt);
       stage.team.style.opacity = smooth(seconds / 0.3) * (1 - smooth((flight - 0.85) / 0.15));
       return flight;
     },

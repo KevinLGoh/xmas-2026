@@ -25,7 +25,10 @@
   /** Rises, holds and falls again between two moments. */
   const swell = (t, from, to, rise, fall = rise) => smooth((t - from) / rise) * smooth((to - t) / fall);
 
-  const SOFT_CHIRP = { song: [{ at: 0, length: 100, from: 3200, peak: 4000, to: 3300 }, { at: 170, length: 150, from: 3500, peak: 4400, to: 3000 }], loudness: 0.035 };
+  const SOFT_CHIRP = {
+    song: [{ at: 0, length: 100, from: 3200, peak: 4000, to: 3300 }, { at: 170, length: 150, from: 3500, peak: 4400, to: 3000 }],
+    loudness: 0.035,
+  };
 
   /**
    * How each part moves as the robin falls asleep, as moments in seconds and values.
@@ -34,14 +37,17 @@
   const FALLING = {
     // The last time, the upper lid sinks halfway and the robin fights to hold it there before it gives in.
     // The eye is closed a little before the head has finished settling.
-    shut: [[0.4, 0], [1.4, 1], [1.8, 1], [2.9, 0.2], [3.3, 0.2], [4.8, 1], [5.5, 1], [6.8, 0.45], [7.4, 0.5], [8.4, 1], [8.8, 1], [9.8, 0.35], [10.6, 0.3], [11.9, 0.66], [12.7, 0.62], [14.2, 1]],
+    shut: [
+      [0.4, 0], [1.4, 1], [1.8, 1], [2.9, 0.2], [3.3, 0.2], [4.8, 1], [5.5, 1], [6.8, 0.45],
+      [7.4, 0.5], [8.4, 1], [8.8, 1], [9.8, 0.35], [10.6, 0.3], [11.9, 0.66], [12.7, 0.62], [14.2, 1],
+    ],
     bow: [[0.6, 0], [2.2, 4], [3.2, 3], [5.2, 7], [6.8, 4], [8.6, 9], [9.7, 3], [10.6, 4], [ASLEEP, 17]],
     sink: [[0.6, 0], [2.2, 10], [3.2, 8], [5.2, 18], [8.6, 26], [9.7, 21], [10.6, 22], [ASLEEP, 40]],
     crouch: [[5.2, 0], [6.6, 16]],
     puff: [[5.6, 0], [7.2, 1]],
   };
 
-  function follow(track, t) {
+  function followTrack(track, t) {
     const next = track.findIndex(([at]) => at > t);
     if (next === 0) return track[0][1];
     if (next < 0) return track[track.length - 1][1];
@@ -72,7 +78,7 @@
   }
 
   function fallAsleep(t) {
-    const now = Object.fromEntries(Object.entries(FALLING).map(([name, track]) => [name, follow(track, t)]));
+    const now = Object.fromEntries(Object.entries(FALLING).map(([name, track]) => [name, followTrack(track, t)]));
     // It shuffles from side to side while it settles down.
     now.lean = 1.3 * swell(t, 5.6, 7.6, 0.5) * Math.sin((t - 5.6) * Math.PI * 2);
     cue(5.8, 'fluff', () => stir(16));
@@ -85,7 +91,7 @@
     now.sway = 2 * deep * Math.sin(asleep / SECONDS * 2 * Math.PI - 1);
     if (asleep > 0) stillTail();
     if (t > act.nextNod + NOD_SECONDS) act.nextNod = t + between(6, 12);
-    now.bow += follow(NOD, t - act.nextNod);
+    now.bow += followTrack(NOD, t - act.nextNod);
     if (asleep > 0 && t > act.nextStir) {
       stir(2 + Math.floor(Math.random() * 3));
       act.nextStir = t + between(4, 9);
