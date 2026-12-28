@@ -1,4 +1,3 @@
-/** Gentle cartoon sounds for the robin's collision. They follow the switch for sound effects. */
 (() => {
   'use strict';
 
@@ -27,7 +26,6 @@
 
   mute.addEventListener('change', () => { if (live) output.gain.setTargetAtTime(mute.checked ? 0 : 1, live.currentTime, 0.03); });
 
-  /** A volume that follows a list of [seconds, level]. */
   function envelope(at, points) {
     const gain = live.createGain();
     gain.gain.setValueAtTime(points[0][1], at);
@@ -73,7 +71,6 @@
   }
 
   const SOUNDS = {
-    /** One shake of the sleigh bells, as loud as the sleigh is near, from 0 to 1. */
     bell(at, near) {
       jingle(at, 0.003 + 0.024 * near);
     },
@@ -108,7 +105,6 @@
   };
 
   window.crashSounds = {
-    /** Browsers only start sound from a press or a release, so this has to be called from one. */
     wake,
     play(name, seconds) {
       if (live?.state === 'running') SOUNDS[name](live.currentTime + 0.02, seconds);

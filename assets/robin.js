@@ -2,7 +2,7 @@
   'use strict';
 
   const SHOULDER = [520, 505];
-  const BEAK_HINGE = [806, 414]; // The corner of the mouth, on the base both halves share.
+  const BEAK_HINGE = [806, 414];
   const BEAK_OPEN = 12;
   const FLUTTER_MS = 750;
   const MAX_RUFFLE = 14;
@@ -22,7 +22,6 @@
   const fullLabel = button.getAttribute('aria-label');
   const shortcut = button.getAttribute('aria-keyshortcuts');
 
-  /** With reduced motion the robin only chirps, so its label must not offer the dance or the flight. */
   function describe() {
     button.setAttribute('aria-label', calm.matches ? 'Make the robin chirp' : fullLabel);
     if (calm.matches) button.removeAttribute('aria-keyshortcuts');
@@ -38,7 +37,6 @@
   const limitTo = (value, limit) => Math.max(-limit, Math.min(limit, value));
 
   function matrixOf(element) {
-    // Safari writes the combined matrix back to the element, and other scripts still need its original transform, so a copy is measured.
     const { a, b, c, d, e, f } = element.cloneNode().transform.baseVal.consolidate().matrix;
     return new DOMMatrix([a, b, c, d, e, f]);
   }
@@ -110,7 +108,6 @@
     return busy;
   }
 
-  /** Strength from 0 to 1 by how close a feather is to the line the pointer just travelled. */
   function closeness(item, from, dx, dy, reach) {
     const along = Math.max(0, Math.min(1, ((item.x - from.x) * dx + (item.y - from.y) * dy) / (dx * dx + dy * dy)));
     const distance = Math.hypot(item.x - from.x - dx * along, item.y - from.y - dy * along);
@@ -129,10 +126,8 @@
 
   const pointers = new Map();
   const flying = () => window.robinRig?.owner === 'flight';
-  /** A press on a sleeping robin only wakes it, so it does not chirp or dance as well. */
   const busy = () => flying() || window.robinRig?.owner === 'sleep';
 
-  /** A mouse or stylus sends moves while it hovers and a finger only while it touches, so one handler suits all three. */
   function stroke(event) {
     if (calm.matches || flying()) return;
     const last = pointers.get(event.pointerId);
@@ -155,7 +150,6 @@
 
   let audio;
 
-  /** Three to five quick whistles. Returns when each one sounds, in milliseconds from now, so the beak can follow. */
   function composeChirp() {
     const song = [];
     let at = 30;
@@ -168,7 +162,6 @@
     return song;
   }
 
-  /** Browsers keep audio suspended until a click or tap, so every click calls this, even if the chirp only comes later. */
   function openAudio() {
     const Audio = window.AudioContext || window.webkitAudioContext;
     if (!Audio) return;
@@ -202,7 +195,6 @@
     wake();
   }
 
-  /** The event can bring its own song, for when the robin has something particular to say. */
   function chirp({ detail } = {}) {
     if (notes.length) return;
     const now = performance.now();
@@ -217,15 +209,12 @@
   button.addEventListener('pointerdown', (event) => { pressedAt = { x: event.clientX, y: event.clientY }; });
 
   button.addEventListener('click', (event) => {
-    // Safari does not focus a button when it is clicked, and F only works while the robin has focus.
     button.focus({ preventScroll: true });
     if (!mute.checked) openAudio();
-    // Stroking the feathers can end in a click too. Keyboard clicks have no press to compare with.
     const dragged = event.detail > 0 && pressedAt && Math.hypot(event.clientX - pressedAt.x, event.clientY - pressedAt.y) > DRAG_PX;
     pressedAt = null;
     if (dragged || busy()) return;
     button.dispatchEvent(new Event('tap'));
-    // The dblclick event is unreliable on touchscreens, so pairs of clicks are timed here for every kind of pointer.
     const twice = event.timeStamp - lastClick < DOUBLE_MS;
     lastClick = twice ? -Infinity : event.timeStamp;
     if (twice && !calm.matches) {

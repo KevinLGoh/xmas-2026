@@ -1,4 +1,3 @@
-/** The robin dozes off when nobody has touched the card for a while, and wakes when it is tapped. */
 (() => {
   'use strict';
 
@@ -27,12 +26,7 @@
     loudness: 0.035,
   };
 
-  /**
-   * How each part moves as the robin falls asleep, as moments in seconds and values.
-   * Bow tips the head towards the chest, and sink draws it down between the shoulders.
-   */
   const FALLING = {
-    // The eye is closed a little before the head has finished settling.
     shut: [
       [0.4, 0], [1.4, 1], [1.8, 1], [2.9, 0.2], [3.3, 0.2], [4.8, 1], [5.5, 1], [6.8, 0.45],
       [7.4, 0.5], [8.4, 1], [8.8, 1], [9.8, 0.35], [10.6, 0.3], [11.9, 0.66], [12.7, 0.62], [14.2, 1],
@@ -65,7 +59,6 @@
 
   const stir = (count) => button.dispatchEvent(new CustomEvent('stir', { detail: count }));
 
-  /** Stops the idle tail between two flicks, so it never freezes in the middle of one. */
   function stillTail() {
     const [flick] = tail.getAnimations();
     if (flick?.playState === 'running' && flick.effect.getComputedTiming().progress < 0.86) flick.pause();
@@ -94,7 +87,6 @@
 
   function wakeUp(t) {
     const { from } = act;
-    // A robin that had only begun to nod off has no need to stretch.
     const stretching = from.puff > 0.5;
     const stretch = 2.2;
     const rested = stretching ? stretch + STRETCH.rise + STRETCH.hold + STRETCH.fold : stretch;
@@ -191,7 +183,6 @@
   }, 1000);
 
   button.addEventListener('doze', doze);
-  // A press is noticed at once, whatever made it. A click also covers the Enter and Space keys.
   button.addEventListener('pointerdown', (event) => { if (event.button === 0) wake(); });
   button.addEventListener('click', wake);
   button.addEventListener('keydown', (event) => { if (event.key.toLowerCase() === 'f' && !event.metaKey && !event.ctrlKey && !event.altKey) wake(); });

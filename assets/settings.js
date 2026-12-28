@@ -7,7 +7,6 @@
   const sounds = [document.querySelector('#mute-music'), document.querySelector('#mute-chirp')];
   const keyFor = (sound) => `xmas-2026:${sound.id}`;
 
-  // Reading or writing storage throws when the browser blocks it. The card then works without remembering.
   function recall(sound) {
     try {
       const saved = localStorage.getItem(keyFor(sound));

@@ -1,4 +1,3 @@
-/** The robin's joints, shared by everything that moves its whole body. */
 (() => {
   'use strict';
 
@@ -11,12 +10,11 @@
   const TIP_BEND = [450, 610];
   const HIPS = [636, 834];
   const CHEST_SWELL = 4.5;
-  const WING_SWELL = 0.3; // As a share of the chest swell.
-  const NECK_FILL = 0.94; // For each degree that a sunken head is tipped forwards.
-  const LEG_OFFSET = 12; // The legs are drawn 12 units higher up their own layer than the body is.
+  const WING_SWELL = 0.3;
+  const NECK_FILL = 0.94;
+  const LEG_OFFSET = 12;
   const MIDDLE = [630, 640];
-  const MIDDLE_OFFSET = 7; // How far apart the leg and body layers sit.
-  // The height of the snow along the branch, every 40 units from x = 480.
+  const MIDDLE_OFFSET = 7;
   const GROUND = [900.2, 900.4, 901.6, 898.2, 896, 890, 885.4, 882.7, 880];
   const FOOT_X = [556, 641];
   const CUTS = 6;
@@ -37,7 +35,6 @@
     return [cx + (x - cx) * cos - (y - cy) * sin, cy + (x - cx) * sin + (y - cy) * cos];
   }
 
-  /** Splits a path into its absolute points and the text between them. Relative commands follow the point before them. */
   function readOutline(element, cut = false) {
     const d = element.getAttribute('d');
     const text = [''];
@@ -57,7 +54,6 @@
     return { element, d, text, points };
   }
 
-  /** Cuts each curve into short ones, so shapes that share an edge still share it once they are bent. */
   function cutCurves(d) {
     if (/[a-y]/.test(d)) return d;
     const write = (points) => points.map(([x, y]) => `${x.toFixed(3)} ${y.toFixed(3)}`).join(' ');
@@ -96,10 +92,6 @@
     element.setAttribute('d', d);
   }
 
-  /**
-   * Turns part of a drawing about a pivot, and can also push it in other ways. Each push says how far and which way it moves a point for every unit.
-   * It all fades out smoothly with the weights, so there is no seam. Only the parts that a change reaches are redrawn.
-   */
   function makeBend(elements, pivot, weight, wholeBelow = 50, pushes = []) {
     const large = [];
     const small = [];
@@ -111,7 +103,6 @@
       const xs = path.points.map(([x]) => x);
       const ys = path.points.map(([, y]) => y);
       const size = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
-      // A single small feather can turn whole, which is much cheaper than rewriting its outline.
       if (size < wholeBelow && !element.hasAttribute('transform')) small.push({ element, turns, pushed, weight: weight(path.points[0]), from: path.points[0] });
       else large.push({ ...readOutline(element, true), turns, pushed });
     }
@@ -129,7 +120,6 @@
       last = degrees;
       lastAmounts = amounts;
       const moved = degrees || amounts.some(Boolean);
-      // Coming to rest puts every part back, including those that stopped moving earlier.
       const changed = ({ turns, pushed }) => !moved || (turned && turns) || pushed.some((reached, i) => reached && differs[i]);
       for (const path of large.filter(changed)) {
         if (moved) {
@@ -150,14 +140,12 @@
 
   const tipWeight = ([x]) => smooth((470 - x) / 150);
 
-  /** The three long feathers at the tip of the wing, from the lowest to the highest, and which way each one opens. */
   const LONG_FEATHERS = [
     { middle: [370, 717], root: [428, 698], way: -1 },
     { middle: [340, 703], root: [391, 675], way: 0 },
     { middle: [310, 690], root: [353, 657], way: 1 },
   ];
 
-  /** Draws the blunt end of the wing back a little, so it never shows between the long feathers once they open. */
   function tuckEnd([x, y], spread) {
     const [dx, dy] = [x - TIP_BEND[0], y - TIP_BEND[1]];
     const kept = 1 - 0.012 * spread * smooth((Math.hypot(dx, dy) - 115) / 40) * tipWeight([x, y]);
@@ -182,7 +170,6 @@
     for (const element of [clip, ...wing.querySelectorAll('path')]) {
       let matrix = new DOMMatrix();
       for (let node = element; node !== wing && node !== clip.parentNode; node = node.parentNode) {
-        // Safari writes the combined matrix back to the element, and the flight still needs its original transform, so a copy is measured.
         const own = node.cloneNode().transform.baseVal.consolidate()?.matrix;
         if (own) matrix = DOMMatrix.fromMatrix(own).multiply(matrix);
       }
@@ -195,7 +182,6 @@
       const feathers = feathersOf(path, place);
       const move = (droop, spread) => (point, i) => {
         const at = place(point);
-        // Each long feather turns whole from its root, so it stays slim.
         const opened = feathers[i] ? turn(at, spread * feathers[i].way, feathers[i].root) : tuckEnd(at, spread);
         return back(turn(opened, -droop * tipWeight(at), TIP_BEND));
       };
@@ -215,7 +201,6 @@
   const headWeight = ([, y]) => smooth((530 - y) / 110);
   const neckFill = ([x, y]) => [smooth((x - 680) / 110) * smooth(1 - Math.abs(y - 465) / 90), 0];
   const headSink = ([, y]) => [0, smooth((690 - y) / 270)];
-  /** A breath swells the chest and the front of the belly outwards. It never reaches the head, the back, the tail or the hips. */
   function chestSwell([x, y]) {
     const amount = smooth((x - 600) / 170) * smooth((y - 440) / 120) * smooth((815 - y) / 110);
     const far = Math.hypot(x - 600, y - 600) || 1;
@@ -226,7 +211,6 @@
 
   let rig;
 
-  /** The robin's other wing. It only shows behind the back while the wings are spread. */
   function makeFarWing() {
     const far = $('.wing-place').cloneNode(true);
     far.removeAttribute('class');
@@ -235,7 +219,6 @@
     shade.setAttribute('opacity', '.38');
     far.firstElementChild.append(shade);
     far.setAttribute('display', 'none');
-    // Its tip bends at its own time, so it needs an outline of its own.
     const outline = $('#wing').cloneNode(true);
     outline.id = 'farWing';
     $('#wing').after(outline);
@@ -244,7 +227,6 @@
     return far;
   }
 
-  /** Reading every path takes a moment, so it waits until the first breath or movement needs it. */
   function makeRig() {
     const farWing = makeFarWing();
     const shank = (left) => $$('.shanks path').map(readOutline).filter(({ points }) => (points[0][0] < 640) === left);
@@ -274,7 +256,6 @@
     };
   }
 
-  /** Hides whatever part of the legs is pulled up into the belly, so tucked feet do not show in front of it. */
   function makeTuck() {
     const make = (name, parent) => parent.appendChild(document.createElementNS('http://www.w3.org/2000/svg', name));
     const clip = make('clipPath', $('#robin').parentNode);
@@ -309,7 +290,6 @@
     });
   }
 
-  /** The foot stays where it is told, the hip follows the body, and the joint between them folds backwards. */
   function poseLeg({ hip, joint, foot, paths, feet }, { x, y, lean }, step, lift, fold) {
     const turned = turn(hip, lean, [HIPS[0], HIPS[1] + LEG_OFFSET]);
     const top = [turned[0] + x, turned[1] + y];
@@ -349,7 +329,6 @@
 
   const climb = (i, along) => groundAt(FOOT_X[i] + along) - groundAt(FOOT_X[i]);
 
-  /** Raised feathers make the robin rounder, from the hips up so the feet stay put. */
   function fluff(puff, offset) {
     if (!puff) return '';
     const scale = `scale(${(1 + 0.055 * puff).toFixed(5)} ${(1 + 0.025 * puff).toFixed(5)})`;
@@ -358,7 +337,6 @@
 
   let idleBreath = 0;
   let idleSwell = 0;
-  /** A tenth of a unit is too small to see, and steps of that size save redrawing the chest on every frame. */
   const swellOf = (breath) => Math.round(CHEST_SWELL * breath * 10) / 10;
 
   function drawBreath() {
@@ -373,13 +351,11 @@
     }
   }
 
-  /** Sets the breath of the waking robin, from 0 to 1. While something else moves the body, it is only added to the next pose. */
   function breathe(amount) {
     idleBreath = amount;
     if (!window.robinRig.owner) drawBreath();
   }
 
-  /** Runs something while the robin is drawn at rest, without its breath. */
   function whileStill(run) {
     reset();
     run();
@@ -414,7 +390,6 @@
       front.bendToes(curls[i]);
     });
     for (const shadow of rig.toeShadows) shadow.style.opacity = height > 0 ? clamp(1 - height / 20, 0, 1) * 0.26 : '';
-    // Without the fill, a head tipped into the chest folds the outline under the beak into a sharp dent.
     const swell = swellOf(breath + idleBreath);
     rig.bendNeck(head, [NECK_FILL * Math.max(0, head) * smooth(sink / 20), sink, swell]);
     const sunk = sink ? `translate(0 ${sink.toFixed(2)}) ` : '';
@@ -426,7 +401,6 @@
     const follow = `translate(${(sx - SHOULDER[0] + WING_SWELL * swell).toFixed(2)} ${(sy - SHOULDER[1]).toFixed(2)})`;
     for (const element of [rig.wing, rig.wingShadow]) element.setAttribute('transform', `${follow} rotate(${wing.toFixed(2)} ${WING_ROOT})`);
     rig.wingShadow.style.opacity = clamp(1 - wing / 30, 0, 1);
-    // The far wing waits behind the body and opens a little later, so its tip never shows beside the near one.
     const out = smooth((farWing - 10) / 24);
     rig.farWing.setAttribute('display', farWing > 10 ? 'inline' : 'none');
     const farPlace = `translate(${(100 - 70 * out).toFixed(1)} ${(10 - 10 * out).toFixed(1)})`;
@@ -492,7 +466,6 @@
   }
 
   window.robinRig = {
-    /** Who is moving the robin at the moment, so only one animation has hold of it. */
     owner: null,
     prepare: () => (rig ||= makeRig()),
     pose,

@@ -2,7 +2,7 @@
   'use strict';
 
   const IDLE_MS = 3000;
-  const FADE_MS = 250; // Matches the fade out in styles.css.
+  const FADE_MS = 250;
 
   const button = document.querySelector('.robin');
   const bubble = button.querySelector('.hint-bubble');
@@ -17,7 +17,6 @@
   let shown = false;
   let fadedAt = 0;
 
-  // The robin cannot be lifted when reduced motion is on.
   const text = () => `${mouse ? 'Click' : 'Tap'}${calm.matches ? '' : '/Lift'} me`;
   const discovered = () => tapped && (lifted || calm.matches);
 
@@ -37,7 +36,6 @@
   }
 
   function noticeInput(event) {
-    // A mouse drifting across the card is not using it.
     if (event.type !== 'pointermove' || event.buttons) lastInput = performance.now();
     if (!event.pointerType || mouse === (event.pointerType === 'mouse')) return;
     mouse = !mouse;
@@ -54,7 +52,6 @@
     lifted = true;
     update();
   });
-  // The dance has already begun by now, because its script listens first.
   button.addEventListener('dance', update);
 
   setInterval(update, 200);
