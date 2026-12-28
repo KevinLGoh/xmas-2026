@@ -7,7 +7,6 @@
 
   const { pose, rest, prepare, kickSnow, groundAt, FOOT_X, clamp, smooth } = window.robinRig;
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  /** Rises over the first span of beats, holds, and has faded out by the end. */
   const swell = (t, rise, end, fall) => smooth(t / rise) * smooth((end - t) / fall);
   const wave = (cycles) => Math.sin(2 * Math.PI * cycles);
   const any = (list) => list[Math.floor(Math.random() * list.length)];
@@ -15,11 +14,6 @@
 
   const crouch = (t) => swell(t, 0.75, 1, 0.22);
   const impact = (t) => (t > 0 ? smooth(t / 0.25) * (1 - smooth((t - 0.25) / 1.1)) : 0);
-
-  /*
-   * Every routine and ending has a length, cues and a pose for any moment. Times are in beats, so steps stay on the music.
-   * In each pose, x moves the body along the branch and steps move the feet. The two must stay close for the legs to reach.
-   */
 
   function tapping() {
     const taps = 6;
@@ -154,7 +148,7 @@
       cues: [[1, 'snow', [0, 1]], [3, 'snow', [0, 1]], [3.5, 'chirp']],
       moves(t) {
         const p = clamp((t - 1) / 2, 0, 1);
-        const turned = p - 0.11 * Math.sin(Math.PI * p); // Turning a little late keeps the tail on screen.
+        const turned = p - 0.11 * Math.sin(Math.PI * p);
         const air = smooth(p / 0.2) * smooth((1 - p) / 0.25);
         const balance = swell(t - 2.6, 0.4, 2, 0.9);
         return {
@@ -212,7 +206,6 @@
     },
   };
 
-  /** Starts an ending on the routine's last beat, or on the one given, while the routine itself fades out. */
   function finish(routine, ending, start = routine.beats) {
     return {
       beats: start + ending.beats,
@@ -228,10 +221,6 @@
     return ENDINGS[lastEnding];
   }
 
-  /**
-   * The share is how often a routine should come up. No routine may follow itself, which would leave the common ones short,
-   * so the draw uses weights w where w * (1 - w) is in proportion to the shares.
-   */
   const ROUTINES = [
     { name: 'tapping', share: 0.35, weight: 0.4476, make: () => finish(tapping(), gentleEnding('hop', 'tilt', 'wiggle')) },
     { name: 'shuffle', share: 0.25, weight: 0.2291, make: () => finish(shuffle(), gentleEnding('tilt', 'wiggle'), 7) },
@@ -266,7 +255,6 @@
     };
     const group = document.createElementNS(SVG, 'g');
     const feet = FOOT_X.map((_, foot) => ({ foot, reached: null, low: 0, high: 0, age: 0, lines: [] }));
-    // Solid colours, widest first, so the furrows don't darken where they cross.
     for (const [width, colour, drop] of [[11, '#E3E5E1', 10], [7, '#CFD5D4', 9], [3, '#B9C3C5', 7.5]]) {
       for (const { foot, lines } of feet) {
         const id = `furrow-${foot}-${width}`;
@@ -282,7 +270,6 @@
     function draw({ low, high, age, lines }) {
       const length = high - low;
       if (length < 0.5) return;
-      // The points between the two ends stay put, so the line grows without wobbling.
       const xs = [low];
       for (let x = Math.ceil((low + 1) / 10) * 10; x < high - 1; x += 10) xs.push(x);
       xs.push(high);
@@ -319,7 +306,6 @@
         if (track.reached === null) track.low = track.high = track.reached = x;
         track.reached = Math.min(track.reached, x);
       },
-      /** Lets each furrow fade in and follow its foot with a slight delay, so nothing pops into view. */
       update(dt) {
         for (const track of feet) {
           if (track.reached === null) continue;

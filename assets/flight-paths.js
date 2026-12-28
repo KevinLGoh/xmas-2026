@@ -1,8 +1,6 @@
-/** Reads and rewrites SVG paths point by point, so that a drawing can be bent. */
 (() => {
   'use strict';
 
-  /** Cuts a long curve in half until its pieces are short enough to follow a bend. */
   function shorten(kind, from, points) {
     const end = points[points.length - 1];
     if (kind === 'M' || Math.hypot(end[0] - from[0], end[1] - from[1]) < 50) return [[kind, points]];
@@ -15,7 +13,6 @@
     return [...shorten(kind, from, near.slice(1)), ...shorten(kind, far[0], far.slice(1))];
   }
 
-  /** Splits a path into absolute points, so that bending it also turns its shortest strokes. */
   function readPath(element) {
     const parts = [];
     let at = [0, 0];

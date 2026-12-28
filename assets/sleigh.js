@@ -1,18 +1,17 @@
-/** Santa's sleigh, and what is left of its flight after it meets the robin in front of the moon. */
 (() => {
   'use strict';
 
   const SVG = 'http://www.w3.org/2000/svg';
   const { clamp, smooth } = window.robinRig;
   const mix = (a, b, t) => a + (b - a) * t;
-  const DARK = '#0F2626'; // The same as the robin's own outline against the moon.
-  const SIZE = 1.3; // On impact.
+  const DARK = '#0F2626';
+  const SIZE = 1.3;
   const SPEED = 255;
   const GRAVITY = 330;
-  const NOSE = [190, -30]; // The nose of the leading reindeer, measured from the sleigh.
-  const REACH = 19; // From the middle of the distant robin to its beak.
+  const NOSE = [190, -30];
+  const REACH = 19;
   const TREETOPS = 780;
-  const CENTRE = 600; // Straight below the moon.
+  const CENTRE = 600;
 
   const DEER = `<path d="M-24 -6C-20 -13 8 -13 20 -10C26 -16 28 -26 31 -33C34 -38 40 -38 44 -33L52 -29C53 -26 50 -24 46 -25L40 -24C38 -14 34 -2 24 4C10 8 -14 8 -22 3C-27 0 -27 -4 -24 -6ZM-22 -7L-32 -12L-27 -3Z"/>
     <path d="M35 -36C31 -44 32 -51 27 -58M32 -45L24 -49M31 -52L36 -58M39 -36C39 -46 44 -50 43 -58M41 -47L48 -52" class="line" stroke-width="2.6"/>
@@ -72,7 +71,6 @@
 
   function makeStage() {
     const cloud = layer('<defs><radialGradient id="snow-puff"><stop offset="0" stop-color="#F8F5EC"/><stop offset=".55" stop-color="#F1F0E8" stop-opacity=".75"/><stop offset="1" stop-color="#E9ECE6" stop-opacity="0"/></radialGradient></defs>', '#trees');
-    // Drawn first, so that both of them stand out against it during the freeze frame.
     const flash = layer(`<path d="${FLASH}" fill="#FBF7EA"/><path d="${FLASH}" fill="#F2D27C" transform="scale(.6) rotate(8)"/>`, '#trees');
     const members = TEAM.map(({ markup }) => `<g>${markup}</g>`).join('');
     const reinsMarkup = '<path class="line" stroke-width="1.6"/>';
@@ -96,7 +94,6 @@
     return { cloud, team, harness, reins, bodies, legs, loose, puffs, flash, cap: bodies[0].querySelector('.cap'), burst: layer('', '.breath') };
   }
 
-  /** How big things look before the collision, compared with their size on impact. The robin and the sleigh share it, so they fly at the same depth. */
   const depth = (left) => 1 / (1 + left * 0.25);
 
   const start = () => [meet[0] - REACH - NOSE[0] * SIZE, meet[1] - NOSE[1] * SIZE];
@@ -172,7 +169,6 @@
 
   window.robinSleigh = {
     depth,
-    /** Seconds before the collision, counted down to 0. */
     approach(left, spot) {
       stage ||= makeStage();
       meet = spot;
@@ -185,7 +181,6 @@
       stage.flash.style.display = '';
       stage.flash.style.opacity = 1;
     },
-    /** Seconds since everything was thrown apart. Returns where the robin has tumbled to. */
     crash(seconds) {
       if (!pieces.length) scatter();
       const home = start();
@@ -210,7 +205,6 @@
       const robin = thrown(ROBIN, meet, seconds);
       return { ...robin, opacity: sinking(robin.y) };
     },
-    /** Snow thrown up from behind the trees. Progress runs from 0 to 1. */
     cloud(progress) {
       stage.cloud.style.display = '';
       for (const { element, x, rise, size, late } of stage.puffs) {
@@ -220,7 +214,6 @@
         element.style.opacity = 0.9 * smooth(u / 0.12) * (1 - smooth((u - 0.35) / 0.65));
       }
     },
-    /** Santa peeps over the trees, then carries on with his journey. Returns how far he has got, from 0 to 1. */
     escape(seconds) {
       const flight = clamp((seconds - 1.5) / 2.1, 0, 1);
       const peeping = smooth(seconds / 0.8);

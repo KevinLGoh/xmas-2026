@@ -1,7 +1,6 @@
 (() => {
   'use strict';
 
-  // People blink about 15 times a minute, at uneven intervals.
   const BLINK_MS = [150, 250];
   const PAUSE_MS = [2000, 6000];
 
@@ -9,7 +8,6 @@
   const { close, blinkAt } = window.robinEyelids;
   const between = ([min, max]) => min + Math.random() * (max - min);
 
-  /** The sleeping robin moves its own eyelids. */
   const asleep = () => window.robinRig.owner === 'sleep';
 
   function blink() {
