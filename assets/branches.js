@@ -23,7 +23,6 @@
   const offsetAt = (bend, x) => bend * (x / LENGTH) ** 2;
   const limitTo = (value, limit) => Math.max(-limit, Math.min(limit, value));
 
-  /** Snow resting on a sprig: the strokes already drawn on the needles, plus soft lumps along the top of the stem. */
   function layClumps(group, strokes) {
     const add = (tag, attributes, clump) => {
       const element = document.createElementNS(SVG, tag);
@@ -116,7 +115,6 @@
     }
   }
 
-  /** Swaps a resting clump for a flake of the same size, place and angle, so the snow visibly comes off the branch. */
   function drop(sprig, clump) {
     const matrix = sprig.group.getScreenCTM();
     const box = card.getBoundingClientRect();

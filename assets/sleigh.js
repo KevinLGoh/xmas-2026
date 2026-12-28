@@ -23,7 +23,6 @@
     <path d="M-47 -24C-40 -22 -38 -8 -33 -3C-18 2 8 0 15 -2C24 -5 29 -15 41 -17C40 0 32 18 17 19L-30 19C-45 16 -52 -6 -47 -24Z"/>
     <path d="M-48 31H31C48 31 53 18 44 12M-26 18V31M12 18V31" class="line" stroke-width="4"/>`;
 
-  /** Where each one is along the team, and the speed and spin it is thrown off with. */
   const TEAM = [
     { markup: SLEIGH, along: 0, throwX: 245, throwY: -205, spin: 250, sway: 34 },
     { markup: DEER, along: 78, throwX: -95, throwY: -175, spin: -340, sway: 26 },
@@ -33,7 +32,6 @@
 
   const hat = (size) => `<g transform="scale(${size})"><path d="M-13 5C-14 -10 -4 -18 9 -15C18 -13 22 -4 21 5C17 -1 13 -4 9 -4L11 6Z" fill="#8E2233"/><path d="M-14 6L12 7" stroke="#F4EDE0" stroke-width="7" stroke-linecap="round"/><circle cx="21" cy="7" r="5" fill="#F4EDE0"/></g>`;
   const present = (paper, ribbon) => `<rect x="-9" y="-8" width="18" height="16" rx="1.5" fill="${paper}"/><path d="M0 -8V8M-9 0H9M0 -8C-7 -16 -9 -8 0 -8C9 -8 7 -16 0 -8" fill="none" stroke="${ribbon}" stroke-width="2.6"/>`;
-  /** What comes loose, where it was on the robin or the sleigh, and how it is thrown. */
   const LOOSE = [
     { markup: hat(0.5), from: 'robin', at: [2, -15], throwX: 25, throwY: -350, spin: 420, sway: 16 },
     { markup: hat(0.95), from: 'sleigh', at: [10, -50], throwX: -55, throwY: -330, spin: -380, sway: 18 },
@@ -110,7 +108,6 @@
     }));
   }
 
-  /** The whole team in line. */
   function drive([x, y], size, time, calm = 1, tilt = 0) {
     stage.team.style.display = stage.reins.style.display = stage.cap.style.display = '';
     for (const element of stage.loose) element.style.display = 'none';
@@ -125,7 +122,6 @@
     gallop(time);
   }
 
-  /** Thrown up first, then down in a widening spiral, tumbling unevenly. */
   function thrown({ throwX, throwY, spin, sway }, [x, y], t) {
     return {
       x: x + throwX * t + sway * Math.sin(t * 5) * smooth(t),
@@ -184,7 +180,6 @@
       drive([start()[0] - SPEED * left, meet[1] - NOSE[1] * size], size, -left, smooth(left / 0.5));
       stage.team.style.opacity = smooth((2.2 - left) / 0.7);
     },
-    /** The freeze frame, with nothing but a flash between the two. */
     impact() {
       place(stage.flash, meet[0] - REACH, meet[1], 0, 1);
       stage.flash.style.display = '';

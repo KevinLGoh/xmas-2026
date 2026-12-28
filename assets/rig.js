@@ -10,8 +10,8 @@
   const WING_ROOT = [530, 520];
   const TIP_BEND = [450, 610];
   const HIPS = [636, 834];
-  const CHEST_SWELL = 4.5; // Just under 1% of the width of the body.
-  const WING_SWELL = 0.3; // How much of that the wing follows.
+  const CHEST_SWELL = 4.5;
+  const WING_SWELL = 0.3; // As a share of the chest swell.
   const NECK_FILL = 0.94; // For each degree that a sunken head is tipped forwards.
   const LEG_OFFSET = 12; // The legs are drawn 12 units higher up their own layer than the body is.
   const MIDDLE = [630, 640];
@@ -164,7 +164,6 @@
     return [TIP_BEND[0] + dx * kept, TIP_BEND[1] + dy * kept];
   }
 
-  /** Finds the long feather that each point of a path belongs to, if any. One path can hold several feathers. */
   function feathersOf({ text, points }, place) {
     const shapes = [];
     points.forEach((point, i) => {
@@ -178,7 +177,6 @@
     });
   }
 
-  /** Lets the outer part of a wing hang and spreads its long feathers, together with the clip path that gives it its outline. */
   function makeTips(wing, clip) {
     const paths = [];
     for (const element of [clip, ...wing.querySelectorAll('path')]) {
@@ -215,9 +213,7 @@
   }
 
   const headWeight = ([, y]) => smooth((530 - y) / 110);
-  /** The front of the neck fills out as the head tips into it. */
   const neckFill = ([x, y]) => [smooth((x - 680) / 110) * smooth(1 - Math.abs(y - 465) / 90), 0];
-  /** The head sinks between the shoulders. */
   const headSink = ([, y]) => [0, smooth((690 - y) / 270)];
   /** A breath swells the chest and the front of the belly outwards. It never reaches the head, the back, the tail or the hips. */
   function chestSwell([x, y]) {
@@ -305,7 +301,6 @@
     if (tucked) rig.tuck.outline.setAttribute('transform', `translate(0 ${MIDDLE_OFFSET}) ${move}`);
   }
 
-  /** Opens the tail by turning each feather about its own root, the outer ones most. */
   function fanTail(degrees) {
     if (degrees === rig.fan) return;
     rig.fan = degrees;
@@ -352,7 +347,6 @@
     return GROUND[i] + (GROUND[i + 1] - GROUND[i]) * (place - i);
   }
 
-  /** How much higher or lower the branch is once a foot has moved along it. */
   const climb = (i, along) => groundAt(FOOT_X[i] + along) - groundAt(FOOT_X[i]);
 
   /** Raised feathers make the robin rounder, from the hips up so the feet stay put. */
@@ -416,7 +410,6 @@
     rig.legs.forEach(({ feet: [back, front] }, i) => {
       if (rig.curls[i] === curls[i]) return;
       rig.curls[i] = curls[i];
-      // The back toe closes towards the front ones, like a hand.
       back.bendToes(-curls[i]);
       front.bendToes(curls[i]);
     });
@@ -472,7 +465,6 @@
     }
   }
 
-  /** A few flecks hop up from the snow around the foot, then fall past the branch. Sprayed ones fly higher, behind the heel. */
   function kickSnow(foot, count, sprayed = false) {
     const { feet } = rig.legs[foot];
     const matrix = feet[feet.length - 1].element.getScreenCTM();

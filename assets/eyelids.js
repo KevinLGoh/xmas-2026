@@ -55,7 +55,6 @@
         ? mix(HOLE.from, WAKING.ring, smooth(shut / 0.12))
         : mix(WAKING.ring, HOLE.to, smooth((shut - WAKING.by) / (WAKING.from - WAKING.by)));
       const hole = mix(mix(HOLE.from, HOLE.to, smooth(shut / HOLE.by)), wide, waking);
-      // The upper lid does the early work, and the lower one rises to meet it near the end.
       const height = mix(UPPER, MEET, 1 - (1 - shut) ** 1.75);
       const resting = mix(RESTING, WAKING.resting, waking * (1 - smooth((shut - 0.25) / 0.4)));
       const depth = mix(mix(LOWER, resting, smooth(shut / 0.4)), MEET, smooth((shut - 0.4) / 0.6));
@@ -75,7 +74,6 @@
       const skin = `M${MIDDLE - SIDE} 330H${MIDDLE + SIDE}V460H${MIDDLE - SIDE}Z`;
       const opening = `M${MIDDLE - hole} ${CENTRE}a${hole} ${hole} 0 1 0 ${2 * hole} 0a${hole} ${hole} 0 1 0 ${-2 * hole} 0Z`;
       around.setAttribute('d', skin + opening);
-      // Soft shading gives the lid its thickness while it moves, and only the closed eye has a line.
       const shown = smooth(shut / HOLE.by);
       const closed = smooth((shut - 0.7) / 0.3);
       shade.setAttribute('d', taper(top, 2.5, 0.6));

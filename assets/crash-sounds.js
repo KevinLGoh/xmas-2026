@@ -82,7 +82,6 @@
       tone(at + 0.05, 'sine', [[0, 125], [0.16, 52]], [[0, 0], [0.01, 0.3], [0.26, 0]]);
       for (let i = 0; i < 9; i++) jingle(at + 0.08 + between(0, 0.85), 0.02 * (1 - i / 12));
     },
-    /** A slide whistle on the way down, with wings that flutter in vain. */
     fall(at, seconds) {
       const whistle = tone(at, 'sine', [[0, 1250], [0.22, 1650], [seconds, 330]], [[0, 0], [0.08, 0.055], [seconds * 0.7, 0.045], [seconds, 0]]);
       const wobble = live.createOscillator();
@@ -98,7 +97,6 @@
         if (Math.random() < 0.5) jingle(at + t, 0.012 * left ** 1.5);
       }
     },
-    /** Heard from far away, with the snow muffling it. */
     ground(at) {
       tone(at, 'sine', [[0, 82], [0.22, 38]], [[0, 0], [0.02, 0.26], [0.42, 0]]);
       rush(at, 'lowpass', [[0, 240], [0.7, 110]], [[0, 0], [0.03, 0.2], [0.8, 0]]);

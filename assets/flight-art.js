@@ -241,7 +241,6 @@
   const BROWN = [122, 90, 65];
   const CREAM = [243, 233, 216];
 
-  /** Small feathers in between colours, laid over the edge of a patch like the ones on the perched robin. */
   function fringe([cx, cy, rx, ry], inside, outside, count) {
     let markup = '';
     for (let i = 0; i < count; i++) {
@@ -265,7 +264,6 @@
 
   let patches = 0;
 
-  /** A soft-edged patch of coloured plumage, whose strokes stay inside it. */
   function patch(area, colour, outside, lines, from, tufts) {
     const [cx, cy, rx, ry] = area;
     const id = `fly-patch-${patches++}`;
@@ -357,7 +355,6 @@
   /** The long flight feathers are hidden in the perched drawing. They narrow to a soft tip, and the web behind them keeps the edge of an open wing whole. */
   const VANE = 'M-3 0C-11 24 -19 78 -19 128C-19 168 -12 195 1 200C13 195 20 168 20 126C20 78 11 24 3 0Z';
 
-  /** A feather from the perched robin, with its own soft shadow. */
   function feather(source, tone, palette, d = source.lastElementChild.getAttribute('d')) {
     const shaft = d === VANE ? `<path d="M0 10Q3 90 1 192" fill="none" stroke="url(#fly-${palette}-${TONES[tone + 4]})" stroke-width="2.4"/>` : '';
     const markup = [
@@ -448,7 +445,6 @@
     });
     const group = add(parent, feathers.map(({ markup }) => `<g>${markup}</g>`).join(''));
     const items = [...group.children].map((element, i) => ({ element, length: feathers[i].length, resting: resting[i] }));
-    // The bone of the wing gives it a smooth front edge under the smallest feathers.
     const armStroke = `stroke="url(#fly-${name}-arm-${TONES[8]})" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"`;
     const bone = add(group, `<path fill="none" ${armStroke}/>`, items[items.length - 16].element);
     // A soft web behind the long feathers closes the gaps between their tips.
@@ -475,7 +471,6 @@
   }
 
   function wearDress({ loose, surface, outline, filled, trim }, { web, items }, amount) {
-    // It turns with the feathers until they lie still.
     const turned = [4, 13].reduce((sum, i) => {
       const [, , c, d] = items[i].element.getAttribute('transform').match(/-?[\d.]+/g).map(Number);
       return sum + ((-Math.atan2(c, d) * 180 / Math.PI - items[i].resting.angle + 540) % 360 - 180) / 2;
@@ -604,7 +599,6 @@
     dusk,
   ) {
     const wingSize = WING_SIZE * (1 + 0.1 * dusk) * (1 + 0.2 * Math.min(0, depth(0, 0, sign)));
-    // In a banked turn the outer wing lifts and bends at the wrist, while the inner one reaches out.
     const outer = clamp(-sign * roll / 34, -1, 1);
     const { list, wrist, tip } = wingFeathers(clamp(mix(spread - 0.32 * Math.max(0, outer), 0.1, fold), 0.1, 1));
     const joints = [flap + 17 * outer, fore + 14 * outer, hand + 4 * outer];
@@ -614,7 +608,6 @@
     const raised = RAISED * (1 - 0.7 * Math.abs(sy)) + 0.25 * dusk * Math.abs(cy);
     // As the robin turns away, its near wing would swing across its face, so it stays further back.
     const clear = 0.75 * Math.max(0, sign * sy * cy) * smooth((Math.abs(cy) - 0.5) / 0.3) * (1 - dusk);
-    // Gliding wings reach further out, with the hands swept back from the wrist.
     const longer = wingSize * (1 + 0.28 * dusk);
     // A level wing points at the viewer and would look like a box, so the arm slants back and the hand bends further back at the wrist.
     const bent = WRIST_BEND * cy * cy * cosine(joints[2]) ** 2 * (1 - dusk) * (1 - fold);
@@ -624,7 +617,6 @@
       const slant = mix(...swept, past(wrist[0], along)) + clear + raised * Math.max(0, sine(angle)) + FORWARDS * Math.min(0, sine(angle));
       return place(-slant * longer, sine(angle) * longer, sign * cosine(angle) * longer);
     };
-    // The front edge turns down to push and up to recover, and the hand twists further than the arm.
     // From behind or in front, a level wing would be seen edge-on as a thin line, so it is tipped up to show its surface.
     const tipped = 42 * sy ** 6;
     const plainTwist = (along) => twist * mix(0.1, 1, clamp(along / 200, 0, 1)) + tipped;
@@ -645,7 +637,6 @@
       const step = outAt(i * 10 + 5);
       line.push([line[i][0] + step[0] * 10, line[i][1] + step[1] * 10]);
     }
-    // The shoulder tucks in first, then the elbow and the wrist, and the outer feathers follow.
     const foldAt = (along) => smooth(1.3 * fold - 0.3 * clamp(along / 160, 0, 1));
     const inDrop = (wide, long) => [
       FOLDED.corner[0] + FOLDED.along[1] * wide + FOLDED.along[0] * long,

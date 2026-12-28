@@ -43,7 +43,6 @@
     return new DOMMatrix([a, b, c, d, e, f]);
   }
 
-  /** Wing and tail feathers turn about their own roots. */
   const feathers = [...wing.querySelectorAll('g[transform*="rotate"] > g[transform]'), ...scene.querySelectorAll('.tail > g')].map((element) => {
     const matrix = element.closest('.wing') ? matrixOf(element.parentNode).multiply(matrixOf(element)) : matrixOf(element);
     const root = matrix.transformPoint(new DOMPoint(0, 0));
@@ -236,7 +235,6 @@
     chirp();
     flap();
   });
-  /** A few feathers shift by themselves, as they do on a sleeping bird. */
   function stir({ detail = 5 } = {}) {
     for (let i = 0; i < detail; i++) {
       const feather = feathers[Math.floor(Math.random() * feathers.length)];
