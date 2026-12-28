@@ -6,7 +6,7 @@ body{margin:0;background:#102C23}
 /* Without touch-action, the browser would claim a finger brushing the branches as a scroll. */
 .card{position:relative;height:var(--h);overflow:hidden;touch-action:pinch-zoom}
 .scene{position:absolute;left:calc(50% - var(--w)/2);top:calc(var(--horizon) - var(--w)*.8667);display:block;width:var(--w);height:calc(var(--w)*1.25);overflow:visible}
-.paper{position:absolute;inset:0;opacity:.68;pointer-events:none;background:url(assets/6acecdbadf619fa444d664b55eea0528.png) 50% 0/calc(var(--w)*.42667)}
+.paper{position:absolute;inset:0;opacity:.68;pointer-events:none;background:url(assets/paper-texture.png) 50% 0/calc(var(--w)*.42667)}
 /* An invisible button over the robin, so mouse, touch, stylus and keyboard all reach it. */
 .robin{position:absolute;left:calc(50% - var(--w)*.25);top:calc(var(--horizon) - var(--w)*.7);width:calc(var(--w)*.45);height:calc(var(--w)*.54);padding:0;border:0;border-radius:50%;background:none;cursor:pointer;touch-action:pinch-zoom;-webkit-tap-highlight-color:transparent}
 .robin.held{cursor:grabbing}
