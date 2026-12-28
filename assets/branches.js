@@ -1,16 +1,15 @@
 (() => {
   'use strict';
 
-  const LENGTH = 270; // The fir sprig runs from x=0 at its base to x=270 at its tip.
+  const LENGTH = 270;
   const REACH = 58;
-  const MIN_REACH_PX = 30; // Keeps the sprigs easy to hit with a finger on small screens.
+  const MIN_REACH_PX = 30;
   const MAX_BEND = 46;
   const MAX_SPEED = 420;
   const STIFFNESS = 34;
   const DAMPING = 4.2;
   const SHED_INTERVAL = 380;
   const REGROW_AFTER = 6000;
-  /** Position along the stem, half-width and half-height of each lump of snow. */
   const DRIFTS = [[24, 13, 5], [41, 10, 6], [55, 8, 3.5], [92, 9, 4], [105, 12, 5.5], [120, 7, 3.5], [158, 11, 4.5], [172, 7, 3], [211, 9, 3.5], [221, 5, 2.5]];
   const GRAVITY = 300;
   const DRAG = 1.7;
@@ -38,7 +37,6 @@
     });
     strokes.remove();
     const up = group.getScreenCTM().d > 0 ? -1 : 1;
-    // Overlapping lumps of uneven size read as drifts, where even spacing would look like beads.
     const onStem = DRIFTS.map(([x, rx, ry]) => {
       const t = x / LENGTH;
       const y = -28 * t * (1 - t) + 10 * t * t + up * ry;
@@ -48,7 +46,6 @@
     return [...onNeedles, ...onStem];
   }
 
-  /** Each <use> becomes its own copy, because a shared shape cannot bend one sprig at a time. */
   const sprigs = [...document.querySelectorAll('use[href="#fir"]')].map((use) => {
     const group = fir.cloneNode(true);
     group.removeAttribute('id');
@@ -67,7 +64,6 @@
     };
   });
 
-  /** Offsets grow with the square of the distance from the base, so the sprig curves instead of pivoting. */
   function draw({ stem, needles, clumps, bend }) {
     stem.setAttribute('d', `M0 0Q130 -14 270 ${(10 + bend).toFixed(2)}`);
     for (const { path, d } of needles) {
@@ -159,7 +155,6 @@
     }, REGROW_AFTER + Math.random() * 4000);
   }
 
-  /** Calls back with the pointer's position in each nearby sprig's own coordinates. */
   function eachNear(x, y, callback) {
     for (const sprig of sprigs) {
       const inverse = sprig.group.getScreenCTM().inverse();
@@ -179,7 +174,6 @@
     if (!last || calm.matches) return;
     const dx = event.clientX - last.x;
     const dy = event.clientY - last.y;
-    // A quick flick can jump right over a sprig between events, so sample along the way.
     const samples = Math.min(24, Math.ceil(Math.hypot(dx, dy) / 12));
     for (let i = 1; i <= samples; i++) {
       eachNear(last.x + (dx * i) / samples, last.y + (dy * i) / samples, (sprig, inverse, side, leverage) => {

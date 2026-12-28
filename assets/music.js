@@ -1,18 +1,15 @@
 (() => {
   'use strict';
 
-  // Silent Night: melody by Franz Xaver Gruber (1818), in the public domain.
-  // This arrangement is played by the code below, so the site uses no recording.
   const BEAT = 0.43;
   const BAR = 6;
   const VERSE_BARS = 12;
   const LOOKAHEAD_SECONDS = 3;
   const LOUDNESS = 0.2;
-  const FADE_IN = 0.4; // A time constant, so the full volume arrives after about 1.5 seconds.
+  const FADE_IN = 0.4;
   const SLOW_FADE_IN = 1.4;
   const TRANSPOSE = -2;
 
-  /** Each note is a MIDI number and a length in quaver beats. */
   const MELODY = [
     [67, 1.5], [69, 0.5], [67, 1], [64, 3],
     [67, 1.5], [69, 0.5], [67, 1], [64, 3],
@@ -41,7 +38,6 @@
 
   const pitch = (note) => 440 * 2 ** ((note + TRANSPOSE - 69) / 12);
 
-  /** A room made of fading noise, which softens the notes and lets them ring. */
   function makeRoom(context) {
     const length = Math.round(context.sampleRate * 2.8);
     const buffer = context.createBuffer(2, length, context.sampleRate);
@@ -112,7 +108,6 @@
 
   const melodyBars = intoBars(MELODY);
   const chordBars = intoBars(CHORDS);
-  // The extra bar lets the last notes fade before the carol starts again.
   const LOOP_BARS = VERSE_BARS * 2 + 1;
 
   function playBar(context, output, index, start) {
@@ -156,7 +151,6 @@
     volume.gain.setTargetAtTime(audible && !held ? LOUDNESS : 0, live.currentTime, held ? 0.012 : audible ? fadeIn : 0.15);
   }
 
-  /** Lets the robin dance in time, and stop the music when it bumps into something. The wait allows for the delay before a sound leaves the speakers. */
   window.carol = {
     beatMs: BEAT * 1000,
     msToNextBeat() {
@@ -193,16 +187,13 @@
 
   mute.addEventListener('change', start);
 
-  // Browsers only allow sound from these events, and a finger counts once it leaves the screen.
   const GESTURES = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'];
 
   function firstInteraction(event) {
-    // Opening the settings does not count, so the music can be muted before it is ever heard.
     if (event.target.closest?.('.gear, .settings')) return;
     if (event.type === 'pointerdown' && event.pointerType !== 'mouse') return;
     if (event.type === 'keydown' && (event.key.toLowerCase() !== 'f' || event.metaKey || event.ctrlKey || event.altKey)) return;
     if (!mute.checked) start();
-    // The browser can turn down the first try, so this keeps listening until the music is running.
     if (mute.checked || live.state === 'running') for (const type of GESTURES) removeEventListener(type, firstInteraction);
   }
 

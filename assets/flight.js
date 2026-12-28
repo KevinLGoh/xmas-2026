@@ -1,25 +1,22 @@
-/** Lifting the robin off the branch, and the flight it takes when it is let go high enough. */
 (() => {
   'use strict';
 
-  const LIFT_PX = 16; // An upward pull this long lifts the robin. Anything shorter is a click.
+  const LIFT_PX = 16;
   const FLY_PX = 100;
-  const GRIP = 45; // How far the robin is pulled before its toes slip off the branch, in units of the drawing.
+  const GRIP = 45;
   const MAX_SIDEWAYS = 230;
   const MAX_HEIGHT = 330;
-  const PERCH = [516, 549]; // Where the middle of the flight drawing sits when the robin is on the branch.
-  const RELEASE = 0.42; // The toes let go once the legs are straight.
+  const PERCH = [516, 549];
+  const RELEASE = 0.42;
   const TAKE_OFF = 0.6;
   const TOUCHDOWN = 9.65;
-  const HANDOVER = 8.85; // From here on the perched drawing takes over again. It has real joints in its legs, so it does the landing.
-  const FADE = 0.08; // One drawing fades in over the other, which then fades out, so neither pops.
+  const HANDOVER = 8.85;
+  const FADE = 0.08;
   const MOON = [600, 488];
-  const UPRIGHT = 42; // How steeply the perched robin holds its back.
+  const UPRIGHT = 42;
   const HOME = 11.3;
 
-  // Shaking the robin hard before letting it fly makes it run into Santa on the way.
   const SHAKE_PX = 40;
-  // A wrist makes shorter strokes than a finger and tends to sink while it shakes, so a mouse gets easier limits.
   const MOUSE_SHAKE_PX = 28;
   const MOUSE_SHAKEN_FLY_PX = 40;
   const SHAKES = 3;
@@ -32,25 +29,17 @@
   const CLOUD_SECONDS = 1.4;
   const PAUSE_SECONDS = 3;
   const ESCAPE = TOUCHDOWN + 2.9;
-  const TINY = 0.081; // The robin on impact, when its body is smaller than a reindeer's.
-  const COMEBACK = 6; // Where the flight picks up again after the pause.
+  const TINY = 0.081;
+  const COMEBACK = 6;
   const CROOKED = -15;
 
-  /** What the robin says when it sees the sleigh, when it comes back, and once it is safe. */
   const SONGS = {
     surprised: { song: [{ at: 0, length: 130, from: 3100, peak: 5900, to: 5400 }] },
     faint: { song: [{ at: 0, length: 110, from: 3300, peak: 3900, to: 3000 }, { at: 170, length: 90, from: 3400, peak: 3800, to: 3100 }], loudness: 0.03 },
     relieved: { song: [{ at: 0, length: 130, from: 3700, peak: 4800, to: 3600 }, { at: 190, length: 300, from: 4300, peak: 4500, to: 2500 }], loudness: 0.07 },
   };
 
-  /*
-   * Each table below holds moments in time, one per row. The first column is always the time in seconds,
-   * and the object before the table names the others.
-   */
-
-  /** The angles of the shoulder, elbow and wrist, how far the wrist bends, how open and twisted the wing is, and how far it has folded. */
   const FOLDING_COLUMNS = { flap: 1, fore: 2, hand: 3, flex: 4, spread: 5, twist: 6, fold: 7 };
-  /** Timed from touchdown. */
   const FOLDING = [
     [0, 50, 48, 38, 0, 0.96, 18, 0],
     [0.15, 53, 52, 44, 0, 0.96, 18, 0],
@@ -62,9 +51,7 @@
   ];
   const FAR_LAG = 0.05;
 
-  /** How far the body leans back, and how far the feet reach ahead of it and are drawn up under it. */
   const REACHING_COLUMNS = { lean: 1, ahead: 2, drawnUp: 3 };
-  /** Timed from touchdown. */
   const REACHING = [
     [-0.8, 0, 4, 50],
     [-0.65, -3.5, 5, 48],
@@ -75,9 +62,7 @@
     [0, -6, 10, 0],
   ];
 
-  /** The lean, the way still to go and the drop of the body once the feet are held by the branch. */
   const SETTLING_COLUMNS = { lean: 1, x: 2, y: 3 };
-  /** Timed from touchdown. The first row carries on the speed of the approach. */
   const SETTLING = [
     [-0.04, -6.6, -10.6, -3.6],
     [0, -6, -10, 0],
@@ -91,9 +76,7 @@
     [1.2, 0, 0, 0],
   ];
 
-  /** How far the toes are closed, and how far the foot tips down. */
   const GRIPPING_COLUMNS = { curl: 1, turned: 2 };
-  /** Timed from touchdown. The toes start off curled up, open slowly on the way in and close as soon as they touch. */
   const GRIPPING = [
     [-0.8, 70, 0],
     [-0.65, 66, 0],
@@ -127,12 +110,9 @@
     return state.at;
   }
 
-  /** Slows down smoothly towards a limit instead of stopping dead at it. */
   const rubber = (value, limit) => limit * Math.tanh(value / limit);
 
-  /** Where the robin is, its size, which way it faces, how far its nose is up and how it banks. */
   const ROUTE_COLUMNS = { x: 1, y: 2, scale: 3, yaw: 4, pitch: 5, roll: 6 };
-  /** Timed from the start of the take-off. */
   const ROUTE = [
     [0.95, 598, 408, 0.97, 8, 6, 4],
     [1.3, 696, 368, 0.76, 30, -8, 10],
@@ -148,10 +128,6 @@
     [8.4, 420, 402, 0.9, 353, 24, -1],
   ];
 
-  /**
-   * The end of the route, worked out from the seconds left before touchdown.
-   * The way gets shorter ever more slowly, so the robin floats in instead of dropping.
-   */
   const APPROACH = [0.8, 0.6, 0.4, 0.2, 0].map((left) => {
     const x = PERCH[0] - 10 - 15 * left - 50 * left ** 2;
     const y = PERCH[1] - 90 * left - 37.5 * left ** 2;
@@ -201,17 +177,14 @@
       nextChirp: 0,
       beat: 0,
       cues: [],
-      /** Shaken hard before it was let go, so it will meet the sleigh. */
       shaken: false,
       from: null,
       landed: false,
       route: null,
       air: null,
       swing: 0,
-      /** Wing beats per second on the way in, set once so that a beat ends at touchdown. */
       hurry: null,
       bells: 1,
-      /** On the way home after the collision. */
       back: false,
     };
     requestAnimationFrame(step);
@@ -222,7 +195,6 @@
     act.time = 0;
   }
 
-  /** How far up and across the robin is held. It hangs on at first, then comes free and catches up with the pointer. */
   function held([right, up]) {
     if (up > GRIP) act.loose = true;
     if (up < GRIP * 0.4) act.loose = false;
@@ -230,7 +202,6 @@
     return [rubber(right, MAX_SIDEWAYS), rubber(Math.max(up - 12, 16), MAX_HEIGHT)];
   }
 
-  /** Legs hang from the body and paddle at different speeds, so they never fall into step. */
   function dangle(t, amount, drag) {
     const legs = [0, 1].map((i) => {
       const paddle = t * [1.75, 2.15][i] + i * 0.42;
@@ -246,10 +217,8 @@
     return { steps: of('step'), lifts: of('lift'), folds: of('fold'), curls: of('curl') };
   }
 
-  /** Before the toes let go, the heels come up while the tips still hold the snow. */
   const tiptoe = (height, free) => ({ grip: clamp(height / 13, 0, 1) * (1 - free) });
 
-  /** Shows either the resting wing or the ones that can open, never both. Settled is 1 once they lie exactly like the resting one. */
   function showWings(wings, settled, farWings) {
     const { wing, wingShadow } = prepare();
     art.openPerched(wings, settled, farWings);
@@ -339,7 +308,6 @@
     const { across, height, seconds } = act.from;
     const t = act.time / seconds;
     const left = 1 - smooth(t);
-    // Speed left over from the lift would keep the hat leaning, and the robin would never settle.
     act.across.speed = act.height.speed = 0;
     act.across.at = across * left;
     act.height.at = height * left;
@@ -382,15 +350,12 @@
     return [start, ...ROUTE, ...APPROACH];
   }
 
-  /** The wings follow one rhythm from opening on the branch to folding there again, whichever drawing shows them. */
   function beatWings(t, dt) {
     const distant = smooth((0.5 - Math.exp(routeAt(t, 'scale', Math.log))) / 0.34);
     const cruise = act.back ? 0 : pulse(t, 3.4, 6.2, 0.3) * (1 - panic(t));
     const beating = (1 - cruise * smooth(0.5 + 2.2 * wave(t * 0.92 - 0.02))) * (1 - smooth((t - TOUCHDOWN + 0.28) / 0.5));
     const braking = smooth((t - 8.2) / 0.6);
-    // In the turn back the beats are smaller, so the raised outer wing and the lowered inner one can be told apart.
     const banking = act.back ? 0 : pulse(t, 5.8, 7.4, 0.4);
-    // The wings are raised again when the feet reach out for the branch.
     if (t >= 8) act.hurry ??= (Math.round(act.beat + 7) - act.beat) / (TOUCHDOWN - t);
     if (t > TAKE_OFF) act.beat += dt * (act.hurry ?? mix(mix(3.4, mix(4.6, 3.4, distant), smooth((t - TAKE_OFF) / 0.4)), 9, panic(t)));
     const beat = (lag) => {
@@ -398,7 +363,6 @@
       const height = Math.cos(angle - 0.3 * Math.sin(angle));
       return height * (1.3 - 0.3 * height * height);
     };
-    // Early on the robin is close enough to show the hand trailing behind the arm, so it follows later.
     const near = 1 - smooth((t - 1.4) / 0.5);
     const [stroke, middle, late] = [beat(0), beat(0.07 + 0.03 * near), beat(0.16 + 0.07 * near)];
     const pushing = Math.sin(2 * Math.PI * act.beat);
@@ -406,8 +370,6 @@
     const fold = t < TAKE_OFF ? 1 - smooth((t - 0.14) / 0.3) : 0;
     const down = t < TAKE_OFF ? 1 - smooth((t - 0.16) / 0.4) : 0;
     const at = (angle) => mix(angle, -60, down);
-    // A deeper push shows the wing tips below the round belly when only the outline can be seen.
-    // Seen from behind, wings that hang down would look like a cloak, so there they stay further out.
     const sideways = Math.sin(routeAt(t, 'yaw') * Math.PI / 180) ** 4;
     const lifted = 10 * sideways + 32 * banking * (1 - sideways);
     const deeper = (swing) => swing * (1 + 0.4 * distant * (1 - sideways) * smooth(-swing * 2)) * (1 - 0.4 * Math.max(banking, sideways));
@@ -430,7 +392,6 @@
     };
   }
 
-  /** Each push of the wings lifts the body a little. The feet need a steady aim, so this fades before they touch. */
   const bobbing = (t, { pushing, beating }) => -6.5 * pushing * beating * smooth((t - TAKE_OFF) / 0.2) * smooth((TOUCHDOWN - 0.1 - t) / 0.5);
 
   const tailFan = (t) => 0.6 * smooth((t - 8.5) / 0.7) * (1 - smooth((t - TOUCHDOWN - 0.45) / 0.6));
@@ -439,7 +400,6 @@
     const at = (name, read) => routeAt(t, name, read);
     const planned = Math.exp(at('scale', Math.log));
     const scale = doomed() ? mix(planned, TINY * sleigh.depth(Math.max(0, MEET - t)), smooth((t - 1) / 1.7)) : planned;
-    // The pose holds still while one drawing takes over from the other.
     const away = smooth((t - TAKE_OFF - FADE) / 0.34);
     const yaw = at('yaw') * away;
     const turning = (at('yaw') - routeAt(Math.max(TAKE_OFF, t - 0.05), 'yaw')) / 0.05;
@@ -473,7 +433,6 @@
     }
   }
 
-  /** Puts the perched drawing exactly where the flight drawing is, so one can replace the other. */
   function shadowFlight({ x, y }) {
     act.across.at = x - PERCH[0];
     act.height.at = PERCH[1] - y;
@@ -485,7 +444,6 @@
       act.from = { across: act.across.at, height: Math.max(0, act.height.at) };
       act.route = plan();
       act.across.speed = act.height.speed = 0;
-      // The take-off sets the real pose later in the same frame, so this one is never seen.
       const { ahead, drawnUp } = readAt(REACHING, REACHING_COLUMNS, REACHING[0][0]);
       const { curl, turned } = readAt(GRIPPING, GRIPPING_COLUMNS, GRIPPING[0][0]);
       posePerched({ steps: [ahead, ahead], lifts: [drawnUp, drawnUp], folds: [turned, turned], curls: [curl, curl] });
@@ -519,7 +477,6 @@
     else if (act && t >= HANDOVER) openWings(beat.wings, 1);
   }
 
-  /** Shakes the bells each time another whole one has built up. */
   function ring(near, more) {
     const before = act.bells;
     act.bells = before + more;
@@ -550,7 +507,6 @@
     cue(FREEZE + 0.12, 'fall', () => sounds.play('fall', LANDING - FREEZE - 0.2));
     if (t < LANDING) {
       const { x, y, turn, opacity } = sleigh.crash(t - FREEZE);
-      // The drawing turns about the hips, so it is moved to make it turn about its middle.
       const [hx, hy, scale] = [86, 294, TINY];
       const [c, s] = [Math.cos(turn * Math.PI / 180), Math.sin(turn * Math.PI / 180)];
       const flail = wave(t * 7);
@@ -580,7 +536,6 @@
       sounds.play('ground');
     });
     if (t < LANDING + CLOUD_SECONDS) {
-      // The hats and presents are lighter, so the last of them only come down now.
       sleigh.crash(t - FREEZE);
       sleigh.cloud((t - LANDING) / CLOUD_SECONDS);
     } else cue(LANDING + CLOUD_SECONDS, 'silence', () => sleigh.hide());
@@ -631,19 +586,13 @@
     const settle = smooth((t - 0.2) / (TAKE_OFF - 0.2));
     if (perched > 0.5) cue(RELEASE - 0.06, 'push', () => [0, 1].forEach((foot) => { kickSnow(foot, 6, true); kickSnow(foot, 6); }));
     const stretch = perched * pulse(t, 0.34, 0.6, 0.1);
-    // The legs settle, so they match the drawing that takes over.
     posePerched({ y: 42 * crouch - 9 * stretch, lean: 11 * crouch - 3 * stretch, tail: act.tail.at * (1 - settle), hat: hatSwing() * (1 - settle) }, settle);
   }
 
-  /** The last stretch follows the same curve as the flight. */
   function landingSpot(t, beat) {
     return { x: routeAt(t, 'x'), y: routeAt(t, 'y') + bobbing(t, beat) };
   }
 
-  /**
-   * Places the feet first, and the body in relation to them. In the air the feet belong to the body.
-   * From touchdown on they stay on their spots, and only the body moves.
-   */
   function footing(t, beat) {
     const since = t - TOUCHDOWN;
     if (since >= 0) {
@@ -659,7 +608,6 @@
   }
 
   function land(t, dt, beat) {
-    // The head, tail and hat stopped moving when the flight drawing took over, so they start afresh.
     cue(HANDOVER, 'arrive', () => Object.assign(act, { head: { at: 0, speed: 0 }, tail: { at: 0, speed: 0 }, hat: { at: 0, speed: 0 } }));
     cue(HANDOVER + 2 * FADE, 'swap', () => {
       showPerched(1);
@@ -668,7 +616,6 @@
     cue(TOUCHDOWN, 'grip', () => [0, 1].forEach((foot) => kickSnow(foot, 7)));
     const placed = footing(t, beat);
     const since = t - TOUCHDOWN;
-    // Leaning before the fade is over would show two robins side by side.
     const blended = t - HANDOVER - 1.5 * FADE;
     const brace = smooth(blended / 0.3) * (1 - smooth(since / 0.3));
     const balance = 1 - smooth((since - 0.7) / 0.35);
@@ -703,14 +650,12 @@
 
   let press = null;
 
-  /** Counts strokes to and fro. One only counts once it is long enough, so a trembling hand does not. */
   function makeShakeCounter(shortest) {
     const strokes = [];
     let [low, high, way] = [0, 0, 0];
     return (at) => {
       low = Math.min(low, at);
       high = Math.max(high, at);
-      // A stroke is measured from the last turn, wherever that was, and not from where the shaking began.
       if (way <= 0 && at - low >= shortest) [way, high] = [1, at];
       else if (way >= 0 && high - at >= shortest) [way, low] = [-1, at];
       else return false;
@@ -732,8 +677,6 @@
     const [right, up] = measure(event);
     if (!press.lifting) {
       if (Math.hypot(right, up) < LIFT_PX) return;
-      // Strokes along the feathers go sideways or down, so only a clearly upward pull lifts the robin.
-      // A mouse strokes them without being pressed, so it can start sideways and pull up later.
       const upward = press.mouse ? up >= LIFT_PX : up >= Math.abs(right) * 1.4;
       if (!upward || robin.owner) {
         if (!press.mouse || robin.owner) press = null;
