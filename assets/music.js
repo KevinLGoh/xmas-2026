@@ -100,7 +100,6 @@
     }
   }
 
-  /** Splits notes or chords into bars, each with its beat inside the bar. */
   function intoBars(parts) {
     const bars = Array.from({ length: VERSE_BARS }, () => []);
     let beat = 0;
@@ -127,7 +126,6 @@
     }
     for (const { what, at, beats } of chordBars[bar % VERSE_BARS]) {
       pad(context, output, what, start + at * BEAT, beats * BEAT, 0.022);
-      // The second verse adds a gentle rocking accompaniment.
       if (second) for (let i = 0; i < beats; i++) bell(context, output, what[1 + (i % 3)], start + (at + i) * BEAT, 0.035, 1.3);
     }
   }

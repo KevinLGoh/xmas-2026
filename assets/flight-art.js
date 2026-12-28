@@ -104,7 +104,9 @@
       const lift = Math.max(0, u) * (stretch(f) - 1);
       return [x - lift * sine(pitch), y - lift * cosine(pitch)];
     };
-    return { body, head, whole, headTransform: `translate(${neck.map((value) => value.toFixed(2)).join(' ')}) rotate(${facing.toFixed(2)}) translate(${-NECK[0]} ${-NECK[1]})` };
+    const neckPlace = neck.map((value) => value.toFixed(2)).join(' ');
+    const headTransform = `translate(${neckPlace}) rotate(${facing.toFixed(2)}) translate(${-NECK[0]} ${-NECK[1]})`;
+    return { body, head, whole, headTransform };
   }
 
   /** The straight-line version of a bend around one point, for shapes that are not paths. */
@@ -175,10 +177,18 @@
     inner.append(beak, bodyParts[0], bodyParts[1], eye);
     const veil = add(inner, `<path d="${$('#robin path').getAttribute('d')}"/><path d="${BEAK}"/>`);
     inner.append(bodyParts[2], hat.group);
-    for (const rect of bodyParts.flatMap((part) => $$('rect', part))) for (const [name, value] of Object.entries({ x: 0, y: 0, width: 1200, height: 1200 })) rect.setAttribute(name, value);
-    const paths = [...bodyParts.flatMap((part) => $$('path', part)), veil.children[0], ...['robin', 'breast', 'belly', 'bellyWide'].map((id) => $('path', $(`#fly-${id}`, defs)))].map(readPath);
-    const lights = $$('ellipse', bodyParts[1]).map((element) => ({ element, base: element.getAttribute('transform') ?? '', at: [Number(element.getAttribute('cx')), Number(element.getAttribute('cy'))] }));
-    const back = add(bodyParts[0], patch([0, 0, 260, 92], BROWN, BROWN, $$('.plumage path[stroke-width="4"]').filter((path) => !path.hasAttribute('opacity')).slice(0, 2), [560, 560], 150));
+    for (const rect of bodyParts.flatMap((part) => $$('rect', part))) {
+      for (const [name, value] of Object.entries({ x: 0, y: 0, width: 1200, height: 1200 })) rect.setAttribute(name, value);
+    }
+    const outlines = ['robin', 'breast', 'belly', 'bellyWide'].map((id) => $('path', $(`#fly-${id}`, defs)));
+    const paths = [...bodyParts.flatMap((part) => $$('path', part)), veil.children[0], ...outlines].map(readPath);
+    const lights = $$('ellipse', bodyParts[1]).map((element) => ({
+      element,
+      base: element.getAttribute('transform') ?? '',
+      at: [Number(element.getAttribute('cx')), Number(element.getAttribute('cy'))],
+    }));
+    const backLines = $$('.plumage path[stroke-width="4"]').filter((path) => !path.hasAttribute('opacity')).slice(0, 2);
+    const back = add(bodyParts[0], patch([0, 0, 260, 92], BROWN, BROWN, backLines, [560, 560], 150));
     inner.setAttribute('transform', `translate(${-MIDDLE[0]} ${-MIDDLE[1]})`);
     return { group, inner, back, hat, veil, paths, lights, shade: $('#fly-bellyShade', defs), rigid: [beak, eye, hat.group, veil.children[1]], shape: {} };
   }
@@ -192,13 +202,17 @@
     for (const path of side.paths) writePath(path, whole);
     for (const { element, base, at } of side.lights) element.setAttribute('transform', `${nearby(whole, at)} ${base}`);
     side.shade.setAttribute('gradientTransform', nearby(body, [668, 640]));
-    for (const element of side.rigid) element.setAttribute('transform', headTransform + (element === side.hat.group && shape.askew ? ` rotate(${shape.askew} ${HAT_BASE})` : ''));
+    for (const element of side.rigid) {
+      const crooked = element === side.hat.group && shape.askew ? ` rotate(${shape.askew} ${HAT_BASE})` : '';
+      element.setAttribute('transform', headTransform + crooked);
+    }
   }
 
   /** Loose feathers that stick out from behind the outline, as a direction from the middle of the body, a slant away from it, a length and a colour. */
   const TUFTS = [
     [-141, -58, 26, '#6F513B'], [-146, -40, 34, '#7A5A42'], [-150, -62, 24, '#6F513B'], [-163, -52, 30, '#7A5A42'], [-167, -36, 25, '#6F513B'],
-    [-27, 62, 22, '#A83430'], [-14, 44, 31, '#B03A34'], [-10, 66, 24, '#A83430'], [7, 60, 28, '#B03A34'], [12, 40, 20, '#A83430'], [27, 56, 30, '#A83430'], [31, 38, 22, '#B03A34'],
+    [-27, 62, 22, '#A83430'], [-14, 44, 31, '#B03A34'], [-10, 66, 24, '#A83430'],
+    [7, 60, 28, '#B03A34'], [12, 40, 20, '#A83430'], [27, 56, 30, '#A83430'], [31, 38, 22, '#B03A34'],
     [52, 62, 24, '#EFE7D8'], [57, 46, 18, '#E4D9C6'],
   ];
 
@@ -210,7 +224,12 @@
     return TUFTS.map(([angle, slant, long, colour]) => {
       const off = (point) => Math.abs((angleOf(point) - angle + 540) % 360 - 180);
       const { x, y } = points.reduce((best, point) => (off(point) < off(best) ? point : best));
-      return { at: [x, y], base: `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${angle + 90 + slant})`, markup: `<path d="M-5 9C-7 ${-long * 0.4} -4 ${-long * 0.8} 3 ${-long}C4 ${-long * 0.6} 6 ${-long * 0.2} 5 9Z" fill="${colour}" transform="scale(${Math.sign(slant)} 1)"/>` };
+      const d = `M-5 9C-7 ${-long * 0.4} -4 ${-long * 0.8} 3 ${-long}C4 ${-long * 0.6} 6 ${-long * 0.2} 5 9Z`;
+      return {
+        at: [x, y],
+        base: `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${angle + 90 + slant})`,
+        markup: `<path d="${d}" fill="${colour}" transform="scale(${Math.sign(slant)} 1)"/>`,
+      };
     });
   }
 
@@ -222,14 +241,18 @@
   const BROWN = [122, 90, 65];
   const CREAM = [243, 233, 216];
 
-  /** Small feathers in between colours, laid over the edge of a patch like the ones on the perched robin. */
   function fringe([cx, cy, rx, ry], inside, outside, count) {
     let markup = '';
     for (let i = 0; i < count; i++) {
       const angle = (i + random()) / count * 2 * Math.PI;
       const out = (random() - 0.5) * 0.3;
       const [x, y] = [cx + Math.cos(angle) * rx * (1 + out), cy + Math.sin(angle) * ry * (1 + out)];
-      markup += `<path d="M0 -14C6 -8 8 8 0 16C-8 8 -6 -8 0 -14Z" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${((random() - 0.5) * 50).toFixed(0)}) scale(${(0.8 + random() * 0.7).toFixed(2)})" fill="${shade(inside, outside, clamp(0.5 + out * 2.6 + (random() - 0.5) * 0.7, 0, 1))}" opacity="${(0.45 + random() * 0.3).toFixed(2)}"/>`;
+      const turn = ((random() - 0.5) * 50).toFixed(0);
+      const size = (0.8 + random() * 0.7).toFixed(2);
+      const fill = shade(inside, outside, clamp(0.5 + out * 2.6 + (random() - 0.5) * 0.7, 0, 1));
+      const opacity = (0.45 + random() * 0.3).toFixed(2);
+      const transform = `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${turn}) scale(${size})`;
+      markup += `<path d="M0 -14C6 -8 8 8 0 16C-8 8 -6 -8 0 -14Z" transform="${transform}" fill="${fill}" opacity="${opacity}"/>`;
     }
     return markup;
   }
@@ -241,13 +264,18 @@
 
   let patches = 0;
 
-  /** A soft-edged patch of coloured plumage, whose strokes stay inside it. */
   function patch(area, colour, outside, lines, from, tufts) {
     const [cx, cy, rx, ry] = area;
     const id = `fly-patch-${patches++}`;
     const oval = (grow, rest) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx + grow}" ry="${ry + grow}" ${rest}/>`;
     const fill = `fill="${shade(colour, colour, 0)}"`;
-    return `<clipPath id="${id}">${oval(4, '')}</clipPath>${[12, 8, 4].map((grow) => oval(grow, `${fill} opacity=".22"`)).join('')}${oval(0, fill)}<g clip-path="url(#${id})">${strokes(lines, from)}</g>${fringe(area, colour, outside, tufts)}`;
+    return [
+      `<clipPath id="${id}">${oval(4, '')}</clipPath>`,
+      ...[12, 8, 4].map((grow) => oval(grow, `${fill} opacity=".22"`)),
+      oval(0, fill),
+      `<g clip-path="url(#${id})">${strokes(lines, from)}</g>`,
+      fringe(area, colour, outside, tufts),
+    ].join('');
   }
 
   function makeEnd(front) {
@@ -259,7 +287,11 @@
     const bodyArt = `<rect x="-300" y="-300" width="600" height="600" fill="#7A5A41"/>${strokes(brown, [560, 560])}`
       + (front ? `${patch(belly, CREAM, BROWN, cream, [660, 690], 140)}${patch(breast, RED, [214, 170, 148], red, [760, 500], 150)}` : cheek());
     const face = [0, 34, 104, 104];
-    const headArt = `<rect x="-300" y="-300" width="600" height="600" fill="#7A5A41"/>${strokes(brown, [560, 420])}${front ? `${patch(face, RED, BROWN, red, [760, 420], 120)}` : cheek()}`;
+    const headArt = [
+      '<rect x="-300" y="-300" width="600" height="600" fill="#7A5A41"/>',
+      strokes(brown, [560, 420]),
+      front ? patch(face, RED, BROWN, red, [760, 420], 120) : cheek(),
+    ].join('');
     const group = add(document.createElementNS(SVG, 'g'), `
       <g class="end-body"><g clip-path="url(#fly-round)">${bodyArt}<path d="${ROUND}" fill="url(#fly-edge)"/></g></g>
       <g class="end-head"><g clip-path="url(#fly-head)">${headArt}<path d="${HEAD}" fill="url(#fly-edge)"/></g>
@@ -280,7 +312,17 @@
     }
     // The rear view shows the body in front of the head, and the front view the other way round.
     if (!front) group.append($('.end-body', group));
-    return { group, body: $('.end-body', group), head: $('.end-head', group), hat, place, veils, cheeks: $$('.cheek', group), eyes: $$('.eyes > g', group), beak: $('.front-beak', group) };
+    return {
+      group,
+      body: $('.end-body', group),
+      head: $('.end-head', group),
+      hat,
+      place,
+      veils,
+      cheeks: $$('.cheek', group),
+      eyes: $$('.eyes > g', group),
+      beak: $('.front-beak', group),
+    };
   }
 
   const TONES = ['3E2B1E', '453122', '4B3625', '523B29', '58402D', '5F4631', '654B34', '6B5038', '72563C', '785B40', '7F6044', '856547'];
@@ -313,10 +355,13 @@
   /** The long flight feathers are hidden in the perched drawing. They narrow to a soft tip, and the web behind them keeps the edge of an open wing whole. */
   const VANE = 'M-3 0C-11 24 -19 78 -19 128C-19 168 -12 195 1 200C13 195 20 168 20 126C20 78 11 24 3 0Z';
 
-  /** A feather from the perched robin, with its own soft shadow. */
   function feather(source, tone, palette, d = source.lastElementChild.getAttribute('d')) {
     const shaft = d === VANE ? `<path d="M0 10Q3 90 1 192" fill="none" stroke="url(#fly-${palette}-${TONES[tone + 4]})" stroke-width="2.4"/>` : '';
-    const markup = `<path d="${d}" transform="translate(1.2 2.4)" fill="#1E110A" opacity=".12"/><path d="${d}" transform="translate(2.4 5)" fill="#1E110A" opacity=".1"/><path d="${d}" fill="url(#fly-${palette}-${TONES[tone]})"/>${shaft}`;
+    const markup = [
+      `<path d="${d}" transform="translate(1.2 2.4)" fill="#1E110A" opacity=".12"/>`,
+      `<path d="${d}" transform="translate(2.4 5)" fill="#1E110A" opacity=".1"/>`,
+      `<path d="${d}" fill="url(#fly-${palette}-${TONES[tone]})"/>${shaft}`,
+    ].join('');
     return { markup, length: d === VANE ? 200 : Math.max(...readPath(source.lastElementChild).parts.flatMap(([, points]) => points.map(([, y]) => y))) };
   }
 
@@ -331,10 +376,20 @@
     const wrist = [112 * reach, 22 + 24 * (1 - spread)];
     const tip = [wrist[0] + 46 * reach, wrist[1] - 16 - 30 * (1 - spread)];
     const list = [];
-    const edge = (t) => (t < 0.7 ? [mix(-8, wrist[0], t / 0.7), mix(0, wrist[1], t / 0.7)] : [mix(wrist[0], tip[0], (t - 0.7) / 0.3), mix(wrist[1], tip[1], (t - 0.7) / 0.3)]);
+    const edge = (t) => (t < 0.7
+      ? [mix(-8, wrist[0], t / 0.7), mix(0, wrist[1], t / 0.7)]
+      : [mix(wrist[0], tip[0], (t - 0.7) / 0.3), mix(wrist[1], tip[1], (t - 0.7) / 0.3)]);
     for (let j = 8; j >= 0; j--) {
       const t = j / 8;
-      list.push([true, j % 3, mix(wrist[0], tip[0], t), mix(wrist[1], tip[1], t), mix(4 + 14 * spread, 26 + 66 * spread, t ** 0.9), PRIMARY[j], mix(1, 0.72, smooth((t - 0.3) / 0.5) * spread)]);
+      list.push([
+        true,
+        j % 3,
+        mix(wrist[0], tip[0], t),
+        mix(wrist[1], tip[1], t),
+        mix(4 + 14 * spread, 26 + 66 * spread, t ** 0.9),
+        PRIMARY[j],
+        mix(1, 0.72, smooth((t - 0.3) / 0.5) * spread),
+      ]);
     }
     for (let i = 8; i >= 0; i--) {
       const t = i / 8;
@@ -362,7 +417,12 @@
     const spots = quills.map((quill) => {
       const [, qx, qy, angle] = quill.getAttribute('transform').match(/translate\((\S+) (\S+)\) rotate\((\S+)\)/).map(Number);
       const [s, c] = [sine(turn), cosine(turn)];
-      return { across: qx, root: [x + qx * c - qy * s - MIDDLE[0], y + qx * s + qy * c - MIDDLE[1]], angle: turn + angle, length: feather(quill, 0, '').length };
+      return {
+        across: qx,
+        root: [x + qx * c - qy * s - MIDDLE[0], y + qx * s + qy * c - MIDDLE[1]],
+        angle: turn + angle,
+        length: feather(quill, 0, '').length,
+      };
     });
     const outerFirst = (list) => [...list].sort((a, b) => b.across - a.across);
     const long = outerFirst(spots.slice(0, 8));
@@ -385,8 +445,8 @@
     });
     const group = add(parent, feathers.map(({ markup }) => `<g>${markup}</g>`).join(''));
     const items = [...group.children].map((element, i) => ({ element, length: feathers[i].length, resting: resting[i] }));
-    // The bone of the wing gives it a smooth front edge under the smallest feathers.
-    const bone = add(group, `<path fill="none" stroke="url(#fly-${name}-arm-${TONES[8]})" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>`, items[items.length - 16].element);
+    const armStroke = `stroke="url(#fly-${name}-arm-${TONES[8]})" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"`;
+    const bone = add(group, `<path fill="none" ${armStroke}/>`, items[items.length - 16].element);
     // A soft web behind the long feathers closes the gaps between their tips.
     const web = add(group, `<path fill="url(#fly-${name}-hand-${TONES[1]})"/>`, group.firstElementChild);
     return { group, palettes, items, bone: bone.firstElementChild, web: web.firstElementChild };
@@ -411,13 +471,13 @@
   }
 
   function wearDress({ loose, surface, outline, filled, trim }, { web, items }, amount) {
-    // It turns with the feathers until they lie still.
     const turned = [4, 13].reduce((sum, i) => {
       const [, , c, d] = items[i].element.getAttribute('transform').match(/-?[\d.]+/g).map(Number);
       return sum + ((-Math.atan2(c, d) * 180 / Math.PI - items[i].resting.angle + 540) % 360 - 180) / 2;
     }, 0);
     const follow = `rotate(${turned.toFixed(2)} ${FOLDED.corner})`;
-    const sized = (size) => `${follow} translate(${FLANK[0] - MIDDLE[0]} ${FLANK[1] - MIDDLE[1]}) scale(${size.toFixed(4)}) translate(${-FLANK[0]} ${-FLANK[1]})`;
+    const flankPlace = `translate(${FLANK[0] - MIDDLE[0]} ${FLANK[1] - MIDDLE[1]})`;
+    const sized = (size) => `${follow} ${flankPlace} scale(${size.toFixed(4)}) translate(${-FLANK[0]} ${-FLANK[1]})`;
     surface.style.display = amount > 0 ? '' : 'none';
     if (amount > 0) loose.setAttribute('clip-path', 'url(#fly-trim)');
     else loose.removeAttribute('clip-path');
@@ -511,17 +571,34 @@
     return { cy, sy, cp, sp, forward, place, depth, facing };
   }
 
-  /** Lays a feather on a flat surface, given what a step sideways and a step forwards on that surface look like on screen. Folding turns it towards its resting place instead. */
+  /**
+   * Lays a feather on a flat surface, given what a step sideways and a step forwards on that surface look like on screen.
+   * Folding turns it towards its resting place instead.
+   */
   const lay = (element, [ox, oy], [ax, ay], [bx, by], angle, long, wide, resting = null, fold = 0) => {
     const [s, c] = [sine(angle), cosine(angle)];
     const [rs, rc] = resting ? [sine(resting.angle), cosine(resting.angle)] : [0, 0];
-    element.setAttribute('transform', `matrix(${[mix((ax * c + bx * s) * wide, rc, fold), mix((ay * c + by * s) * wide, rs, fold), mix((ax * s - bx * c) * long, -rs * resting?.scale || 0, fold), mix((ay * s - by * c) * long, rc * resting?.scale || 0, fold), ox, oy].map((value) => value.toFixed(4)).join(' ')})`);
+    const matrix = [
+      mix((ax * c + bx * s) * wide, rc, fold),
+      mix((ay * c + by * s) * wide, rs, fold),
+      mix((ax * s - bx * c) * long, -rs * resting?.scale || 0, fold),
+      mix((ay * s - by * c) * long, rc * resting?.scale || 0, fold),
+      ox,
+      oy,
+    ];
+    element.setAttribute('transform', `matrix(${matrix.map((value) => value.toFixed(4)).join(' ')})`);
   };
 
   /** Fold runs from 0 for an open wing to 1 for one that lies along the flank. */
-  function drawWing({ items, palettes, bone, web }, sign, { cy, sy, place, depth, facing }, { flap, fore, hand, spread, twist, flex = 0, roll, fold }, haze, dusk) {
+  function drawWing(
+    { items, palettes, bone, web },
+    sign,
+    { cy, sy, place, depth, facing },
+    { flap, fore, hand, spread, twist, flex = 0, roll, fold },
+    haze,
+    dusk,
+  ) {
     const wingSize = WING_SIZE * (1 + 0.1 * dusk) * (1 + 0.2 * Math.min(0, depth(0, 0, sign)));
-    // In a banked turn the outer wing lifts and bends at the wrist, while the inner one reaches out.
     const outer = clamp(-sign * roll / 34, -1, 1);
     const { list, wrist, tip } = wingFeathers(clamp(mix(spread - 0.32 * Math.max(0, outer), 0.1, fold), 0.1, 1));
     const joints = [flap + 17 * outer, fore + 14 * outer, hand + 4 * outer];
@@ -531,16 +608,15 @@
     const raised = RAISED * (1 - 0.7 * Math.abs(sy)) + 0.25 * dusk * Math.abs(cy);
     // As the robin turns away, its near wing would swing across its face, so it stays further back.
     const clear = 0.75 * Math.max(0, sign * sy * cy) * smooth((Math.abs(cy) - 0.5) / 0.3) * (1 - dusk);
-    // Gliding wings reach further out, with the hands swept back from the wrist.
     const longer = wingSize * (1 + 0.28 * dusk);
     // A level wing points at the viewer and would look like a box, so the arm slants back and the hand bends further back at the wrist.
     const bent = WRIST_BEND * cy * cy * cosine(joints[2]) ** 2 * (1 - dusk) * (1 - fold);
     const swept = [SWEEP[0] - 0.08 * dusk + 0.2 * bent, SWEEP[1] + 0.22 * dusk + flex + 0.8 * bent];
     const outAt = (along) => {
       const angle = angleAt(along);
-      return place(-(mix(...swept, past(wrist[0], along)) + clear + raised * Math.max(0, sine(angle)) + FORWARDS * Math.min(0, sine(angle))) * longer, sine(angle) * longer, sign * cosine(angle) * longer);
+      const slant = mix(...swept, past(wrist[0], along)) + clear + raised * Math.max(0, sine(angle)) + FORWARDS * Math.min(0, sine(angle));
+      return place(-slant * longer, sine(angle) * longer, sign * cosine(angle) * longer);
     };
-    // The front edge turns down to push and up to recover, and the hand twists further than the arm.
     // From behind or in front, a level wing would be seen edge-on as a thin line, so it is tipped up to show its surface.
     const tipped = 42 * sy ** 6;
     const plainTwist = (along) => twist * mix(0.1, 1, clamp(along / 200, 0, 1)) + tipped;
@@ -561,9 +637,11 @@
       const step = outAt(i * 10 + 5);
       line.push([line[i][0] + step[0] * 10, line[i][1] + step[1] * 10]);
     }
-    // The shoulder tucks in first, then the elbow and the wrist, and the outer feathers follow.
     const foldAt = (along) => smooth(1.3 * fold - 0.3 * clamp(along / 160, 0, 1));
-    const inDrop = (wide, long) => [FOLDED.corner[0] + FOLDED.along[1] * wide + FOLDED.along[0] * long, FOLDED.corner[1] - FOLDED.along[0] * wide + FOLDED.along[1] * long];
+    const inDrop = (wide, long) => [
+      FOLDED.corner[0] + FOLDED.along[1] * wide + FOLDED.along[0] * long,
+      FOLDED.corner[1] - FOLDED.along[0] * wide + FOLDED.along[1] * long,
+    ];
     const tucked = (along, back) => inDrop(8 + along * 1.85, 12 - back * 0.4);
     const reach = (along, back) => {
       const i = clamp(Math.floor(along / 10), 0, 25);
@@ -597,8 +675,15 @@
     // The web draws back from the front edge as the wing folds, so it never shows as a dark gap there.
     const middle = [0, 1].map((k) => ends.reduce((sum, end) => sum + end[k], 0) / ends.length);
     const front = (along, back) => show(at(along, back).map((value, k) => mix(value, middle[k], 0.3 * smooth(fold / 0.3))));
-    web.setAttribute('d', `M${front(...tip)}L${show(ends[0])}${edge}L${front(-6, 27)}L${front(wrist[0] * 0.5, 26 + wrist[1] * 0.5)}L${front(wrist[0], wrist[1] + 21)}Z`);
-    const points = [[-6, 27], [wrist[0] * 0.33, 27 + wrist[1] * 0.33], [wrist[0] * 0.67, 25 + wrist[1] * 0.67], [wrist[0], wrist[1] + 21], tip.map((value, i) => value + i * 13)];
+    const frontEdge = `L${front(-6, 27)}L${front(wrist[0] * 0.5, 26 + wrist[1] * 0.5)}L${front(wrist[0], wrist[1] + 21)}`;
+    web.setAttribute('d', `M${front(...tip)}L${show(ends[0])}${edge}${frontEdge}Z`);
+    const points = [
+      [-6, 27],
+      [wrist[0] * 0.33, 27 + wrist[1] * 0.33],
+      [wrist[0] * 0.67, 25 + wrist[1] * 0.67],
+      [wrist[0], wrist[1] + 21],
+      tip.map((value, i) => value + i * 13),
+    ];
     // The front edge of a folded wing is made of feathers alone.
     bone.setAttribute('stroke-width', (18 * (1 - smooth(fold / 0.3))).toFixed(1));
     bone.setAttribute('d', `M${points.map(([along, back]) => at(along, back).map((value) => value.toFixed(1)).join(' ')).join('L')}`);
@@ -616,11 +701,19 @@
   /**
    * Draws the robin at one moment. Yaw is 0 facing right, 90 facing away, 180 facing left and 270 facing the viewer.
    * Pitch is the slope of the back. Lean tips the whole drawing about the hips, as the perched one does.
-   * Flap, fore and hand raise the wing in degrees at the shoulder, elbow and wrist. Flex sweeps the hand back from the wrist, twist tips the front edge up, and spread opens it from 0 to 1.
+   * Flap, fore and hand raise the wing in degrees at the shoulder, elbow and wrist.
+   * Flex sweeps the hand back from the wrist, twist tips the front edge up, and spread opens it from 0 to 1.
    * Askew tips the hat, hatless leaves it out, and behind puts the robin behind the distant trees.
-   * Curled lowers the curled-up feet out of the belly feathers. Stride swings the legs, backwards when it is positive. Haze runs from 0 to 1 with distance, and dusk darkens it further.
+   * Curled lowers the curled-up feet out of the belly feathers. Stride swings the legs, backwards when it is positive.
+   * Haze runs from 0 to 1 with distance, and dusk darkens it further.
    */
-  function draw({ x, y, scale, yaw, pitch, lean = 0, nod = 0, roll = 0, flap, fore = flap, hand, spread, twist = 0, flex = 0, fan = 0, legs = 0, curled = 0, stride = 0, swing = 0, haze = 0, dusk = 0, askew = 0, hatless = false, behind: hidden = false }) {
+  function draw({
+    x, y, scale, yaw, pitch, lean = 0, nod = 0, roll = 0,
+    flap, fore = flap, hand, spread, twist = 0, flex = 0,
+    fan = 0, legs = 0, curled = 0, stride = 0,
+    swing = 0, askew = 0, hatless = false,
+    haze = 0, dusk = 0, behind: hidden = false,
+  }) {
     const { parts, root, overlay } = stage;
     haze *= mix(0.93, 1, dusk);
     const seen = view(yaw, pitch, roll, dusk);
@@ -628,9 +721,11 @@
     // The head and body are placed as if level, then turned together, so a bank never twists or slants them.
     const level = view(yaw, pitch, 0, dusk).place;
     const bank = `rotate(${(roll * sy).toFixed(2)})`;
-    root.setAttribute('transform', `translate(${x.toFixed(2)} ${y.toFixed(2)}) scale(${scale.toFixed(4)}) rotate(${lean.toFixed(3)} ${HIPS.map((value, i) => value - MIDDLE[i])})`);
+    const hips = HIPS.map((value, i) => value - MIDDLE[i]);
+    root.setAttribute('transform', `translate(${x.toFixed(2)} ${y.toFixed(2)}) scale(${scale.toFixed(4)}) rotate(${lean.toFixed(3)} ${hips})`);
 
-    for (const [name, sign] of [['left', -1], ['right', 1]]) drawWing(parts[name], sign, seen, { flap, fore, hand, spread, twist, flex, roll, fold: 0 }, haze, dusk);
+    const wings = { flap, fore, hand, spread, twist, flex, roll, fold: 0 };
+    for (const [name, sign] of [['left', -1], ['right', 1]]) drawWing(parts[name], sign, seen, wings, haze, dusk);
 
     // The tail tilts towards the viewer, so its fan shows from the side as well.
     const tilt = cy * 0.82;
@@ -653,7 +748,8 @@
     const wider = Math.max(0, 0.5 - Math.abs(width)) * (width < 0 ? -1 : 1);
     across.forEach((value, i) => { across[i] = value + normal[i] * wider; });
     for (const { element, spot: at } of parts.tail.items) {
-      lay(element, [0, 1].map((i) => tailRoot[i] + across[i] * at * 14), across, along, at * (4 + 31 * fan), 1.04 - Math.abs(at) * 0.05, mix(0.88, 1.15, smooth(fan / 0.8)));
+      const from = [0, 1].map((i) => tailRoot[i] + across[i] * at * 14);
+      lay(element, from, across, along, at * (4 + 31 * fan), 1.04 - Math.abs(at) * 0.05, mix(0.88, 1.15, smooth(fan / 0.8)));
     }
     tint(parts.tail.palettes[0], 0, 1, haze, dusk);
 
@@ -667,7 +763,14 @@
       parts.legs.curled.setAttribute('transform', `translate(0 ${(-80 * (1 - curled)).toFixed(2)})`);
       if (curled) legs = 1;
       parts.legs.group.style.opacity = smooth(legs * 3);
-      parts.legs.group.setAttribute('transform', `${bank} scale(${(width * Math.hypot(cy, 0.7 * sy)).toFixed(3)} 1) translate(${(hx - MIDDLE[0] + 40 * (1 - legs)).toFixed(2)} ${(hy - MIDDLE[1] - 40 - 90 * (1 - legs)).toFixed(2)}) rotate(${(64 * (1 - legs) + stride).toFixed(2)}) scale(1 ${(mix(0.5, 1, legs) * (1 + Math.abs(stride) / 200)).toFixed(3)}) translate(${34 - HIPS[0]} ${31 - HIPS[1]})`);
+      parts.legs.group.setAttribute('transform', [
+        bank,
+        `scale(${(width * Math.hypot(cy, 0.7 * sy)).toFixed(3)} 1)`,
+        `translate(${(hx - MIDDLE[0] + 40 * (1 - legs)).toFixed(2)} ${(hy - MIDDLE[1] - 40 - 90 * (1 - legs)).toFixed(2)})`,
+        `rotate(${(64 * (1 - legs) + stride).toFixed(2)})`,
+        `scale(1 ${(mix(0.5, 1, legs) * (1 + Math.abs(stride) / 200)).toFixed(3)})`,
+        `translate(${34 - HIPS[0]} ${31 - HIPS[1]})`,
+      ].join(' '));
     }
 
     for (const { hat } of [parts.side, parts.rear, parts.front]) hat.group.style.display = hatless ? 'none' : '';
@@ -708,7 +811,8 @@
       const steepest = mix(0.5, 0.26, match);
       const tilt = -Math.atan(clamp((headX - middle[0]) / Math.min(-1, headY - middle[1]), -steepest, steepest)) * 180 / Math.PI;
       body.setAttribute('transform', `translate(${middle.map((value) => value.toFixed(2)).join(' ')}) rotate(${tilt.toFixed(2)}) scale(1.24)`);
-      head.setAttribute('transform', `translate(${headX.toFixed(2)} ${headY.toFixed(2)}) rotate(${mix(tilt, mirror * (REST - pitch) * LOOK, match).toFixed(2)}) scale(${HEAD_SIZE})`);
+      const headTurn = mix(tilt, mirror * (REST - pitch) * LOOK, match).toFixed(2);
+      head.setAttribute('transform', `translate(${headX.toFixed(2)} ${headY.toFixed(2)}) rotate(${headTurn}) scale(${HEAD_SIZE})`);
       hatPlace.setAttribute('transform', `scale(${(mirror * mix(1, width, match) / HEAD_SIZE).toFixed(3)} ${(1 / HEAD_SIZE).toFixed(3)}) translate(-645 -402)`);
       // Seen from behind, red creeps in from the side that the face is on. From the front, the face slides round the head.
       for (const cheek of cheeks) cheek.setAttribute('transform', `translate(${(mirror * (226 - 156 * Math.abs(cy))).toFixed(1)} 0)`);
@@ -717,7 +821,8 @@
       eyes.forEach((eye, i) => {
         const own = i ? 1 : -1;
         const far = own === mirror;
-        eye.setAttribute('transform', `translate(${(own * 56 + (far ? 66 : 140) * cy).toFixed(1)} -4) scale(${(far ? 1 - 0.8 * Math.abs(cy) : 1).toFixed(3)} 1)`);
+        const eyeX = (own * 56 + (far ? 66 : 140) * cy).toFixed(1);
+        eye.setAttribute('transform', `translate(${eyeX} -4) scale(${(far ? 1 - 0.8 * Math.abs(cy) : 1).toFixed(3)} 1)`);
       });
       beak?.setAttribute('transform', `translate(${(138 * cy).toFixed(1)} ${(-10 * Math.abs(cy)).toFixed(1)})`);
     }
